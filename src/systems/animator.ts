@@ -1,4 +1,5 @@
 import { MOVES, START, type Key, type MoveId } from '../data/moves.ts';
+import { legOverlap } from './legs.ts';
 import { CLIPS, clipPose, type MocapState } from './mocap.ts';
 
 export interface Pose { hips: number[]; L: number[]; R: number[]; ball: number[]; arms: number; lift?: number }
@@ -49,7 +50,7 @@ const ankleH = (h: number, pitch: number) => ANKLE + h + .13 * Math.max(0, Math.
 // continuously; a planted foot gets one constant offset for its whole stance, so it never slides.
 const JOG = 2.9;
 interface Moving { L: Key[]; R: Key[]; carry(t: number): [number, number]; speed: number }
-function moving(id: MoveId, speed: number): Moving {
+export function moving(id: MoveId, speed: number): Moving {
   const m = MOVES[id], path: [number, number][] = [[0, 0]], dt = 1 / 120, n = Math.ceil((m.dur + .1) / dt);
   for (let i = 1; i <= n; i++) {
     const t = (i - .5) * dt, v = speed + (JOG - .4 - speed) * Math.exp(-t / .12), a = m.exit * D * smooth((t / m.dur - .35) / .45), p = path[i - 1];
@@ -122,7 +123,7 @@ export function bootOverlap(o: number[], i: number): [number, number, number, nu
   const s = clamp(-(x * sy * cp - y * sp + z * cy * cp), -.06, .19), dx = x + s * sy * cp, dy = y - s * sp, dz = z + s * cy * cp, d = Math.hypot(dx, dy, dz) || 1;
   return [BALL_R + .045 - d, dx / d, dy / d, dz / d];
 }
-function keepOut(o: number[], i: number) {
+export function keepOut(o: number[], i: number) {
   for (let n = 0; n < 6; n++) {
     const [depth, x, y, z] = bootOverlap(o, i); if (depth <= 0) return;
     o[i] += x * depth; o[i + 1] = Math.max(ANKLE, o[i + 1] + y * depth); o[i + 2] += z * depth;
@@ -210,8 +211,10 @@ export class Animator {
     let best = 0, cost = Infinity; const prev = this.out, n0 = CLIPS.dribble.len, at = this.mocap.dribble % n0;
     for (let f = 0; f < CLIPS.dribble.len; f++) {
       const n = this.world(runPose(f)), q = this.world(runPose(f + 1)), d = Math.abs(f - at); let c = .0004 * Math.min(d, n0 - d) ** 2; // stay near the stride the arms are on
-     
       for (const i of [7, 8, 9, 12, 13, 14]) c += (n[i] - e[i]) ** 2 + .15 * ((q[i] - n[i]) - Math.sign(e[i] - prev[i]) * Math.min(.12, Math.abs(e[i] - prev[i]) * 4)) ** 2;
+      if (c < cost) for (const [ahead, w] of [[2, .9], [4, .6], [6, .3]]) { // the legs must not cut through each other while the poses blend
+        const g = this.world(runPose(f + ahead)); c += 60 * Math.max(0, legOverlap(g.map((v, i) => { let d = e[i] - n[i]; if (i === 3 || i === 10 || i === 15) d = Math.atan2(Math.sin(d), Math.cos(d)); return v + d * w; })) - .015) ** 2;
+      }
       if (c < cost) { cost = c; best = f; }
     }
     return best;
@@ -229,7 +232,7 @@ export class Animator {
       if (this.running) {
         this.v += clamp((this.t < .5 ? VMAX : JOG) - this.v, -2 * dt, 3 * dt);
         const turn = this.face - this.th; this.th += clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -.6, .6) * 3 * dt; // curve back to the chosen direction
-      } else if (Math.cos(this.face - this.th) < .6) { // a turn: run round to the chosen side before stopping
+      } else if (Math.cos(this.face - this.th) < .97) { // a turn: run round to the chosen side before stopping
         this.v += clamp(2.6 - this.v, -4 * dt, 3 * dt); const turn = this.face - this.th; this.th += clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -.8, .8) * 4 * dt;
       } else this.v = this.t < .55 ? Math.min(VMAX, this.v + 3 * dt) : this.v - 6.5 * dt;
       if (this.v <= 1.1) { this.th = this.face; this.enter('idle', .5); }

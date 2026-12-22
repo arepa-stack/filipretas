@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ANKLE } from '../systems/animator.ts';
+import { leg, type Vec } from '../systems/legs.ts';
 import { BONE, boneDelta, type MocapState } from '../systems/mocap.ts';
 
 export interface Player { root: T.Group; pose(o: number[], dt: number, mocap: MocapState): void }
@@ -66,7 +67,6 @@ export async function createPlayer(): Promise<Player> {
   const limb = (a: string, b: string) => { const d = P[b].clone().sub(P[a]).normalize(); return basis(d, Z).invert(); };
   const L0: Record<string, T.Quaternion> = {}; for (const s of ['Left', 'Right']) { L0[s + 'UpLeg'] = limb(s + 'UpLeg', s + 'Leg'); L0[s + 'Leg'] = limb(s + 'Leg', s + 'Foot'); L0[s + 'Arm'] = limb(s + 'Arm', s + 'ForeArm'); L0[s + 'ForeArm'] = limb(s + 'ForeArm', s + 'Hand'); }
   const aim = (name: string, d: T.Vector3, pole: T.Vector3) => delta(name, basis(d, pole).multiply(L0[name]));
-  const l1 = P.LeftUpLeg.distanceTo(P.LeftLeg), l2 = P.LeftLeg.distanceTo(P.LeftFoot);
   const spring = { L: 0, R: 0, tw: 0, look: null as number | null };
 
   function pose(o: number[], dt: number, mocap: MocapState) {
@@ -83,12 +83,7 @@ export async function createPlayer(): Promise<Player> {
     spring.look = spring.look === null ? look : spring.look + (look - spring.look) * k * .6;
     delta('Neck', rot(th + spring.look * .5, pit * .6 + .08, 0)); delta('Head', rot(th + spring.look, .2, 0));
     for (const [s, sg, i, sw] of [['Left', 1, 7, spring.L], ['Right', -1, 12, spring.R]] as [string, number, number, number][]) {
-      const H = P[s + 'UpLeg'].clone().sub(P.Hips).applyQuaternion(pelvis).add(V(hx, hy, hz)), A = V(o[i], o[i + 1], o[i + 2]);
-      const d = A.clone().sub(H), len = Math.min(d.length(), (l1 + l2) * .998); d.normalize();
-      const yaw = o[i + 3], mid = th + Math.atan2(Math.sin(yaw - th), Math.cos(yaw - th)) * .5;
-      const pole = V(Math.sin(mid) + sg * .12 * Math.cos(th), 0, Math.cos(mid) - sg * .12 * Math.sin(th)).addScaledVector(Y, .35);
-      const ca = (l1 * l1 + len * len - l2 * l2) / (2 * l1 * len), pp = pole.clone().addScaledVector(d, -pole.dot(d)).normalize();
-      const knee = d.clone().multiplyScalar(ca).addScaledVector(pp, Math.sqrt(Math.max(0, 1 - ca * ca))), shin = d.clone().multiplyScalar(len).addScaledVector(knee, -l1).normalize();
+      const l = leg(o, i === 7), yaw = o[i + 3], pp = V(...l.pole), bone = (a: Vec, b: Vec) => V(...b).sub(V(...a)).normalize(), knee = bone(l.hip, l.knee), shin = bone(l.knee, l.ankle);
       aim(s + 'UpLeg', knee, pp); aim(s + 'Leg', shin, pp);
       delta(s + 'Foot', rot(yaw, o[i + 4], 0));
       const down = Math.max(0, o[i + 4]), ground = 1 - sm(o[i + 1] - .126 - .13 * Math.sin(down), .02, .1);

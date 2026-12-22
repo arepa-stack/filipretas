@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { MOVES, type MoveId } from '../src/data/moves.ts';
 import { SKILLS } from '../src/data/skills.ts';
 import { movePose, Animator, ANKLE, bootOverlap, onTheRun, overreach } from '../src/systems/animator.ts';
+import { legOverlap } from '../src/systems/legs.ts';
 const LEG = .898, D = Math.PI / 180; let bad = 0;
 for (const id of Object.keys(MOVES) as MoveId[]) {
   const m = MOVES[id]; let over = 0, at = '', sink = 0;
@@ -18,9 +19,10 @@ for (const id of Object.keys(MOVES) as MoveId[]) {
   console.log(id.padEnd(13), 'overreach', (over * 100).toFixed(1) + 'cm', at, 'sink', sink.toFixed(3)); if (over > .06 || sink > .01) bad++;
 }
 for (const id of Object.keys(MOVES) as MoveId[]) for (const s of [1, -1] as const) { // no pops through a full idle->skill->run->idle cycle
-  const a = new Animator(); a.play(id, s); let prev = a.step(1 / 120), worst = 0, spin = 0, deep = 0;
-  for (let i = 0; i < 480; i++) { const o = a.step(1 / 120); deep = Math.max(deep, bootOverlap(o, 7)[0], bootOverlap(o, 12)[0]); for (let k = 0; k < 20; k++) if ([4, 5, 11, 16].includes(k)) spin = Math.max(spin, Math.abs(o[k] - prev[k])); else if (![3, 10, 15].includes(k)) worst = Math.max(worst, Math.abs(o[k] - prev[k])); prev = o; }
+  const a = new Animator(); a.play(id, s); let prev = a.step(1 / 120), worst = 0, spin = 0, deep = 0, legs = 0, crossed = 0;
+  for (let i = 0; i < 480; i++) { const o = a.step(1 / 120), inside = legOverlap(o); legs = Math.max(legs, inside); if (inside > .03) crossed++; deep = Math.max(deep, bootOverlap(o, 7)[0], bootOverlap(o, 12)[0]); for (let k = 0; k < 20; k++) if ([4, 5, 11, 16].includes(k)) spin = Math.max(spin, Math.abs(o[k] - prev[k])); else if (![3, 10, 15].includes(k)) worst = Math.max(worst, Math.abs(o[k] - prev[k])); prev = o; }
   assert(deep < .015, `${id} boot inside the ball: ${deep}`);
+  assert(legs < .09 && crossed <= 9, `${id} legs cut through each other: ${legs} m, ${crossed} frames`);
   assert(spin < .16, `${id} spins: ${spin} rad in one frame`);
   assert(worst < .1, `${id} pops: ${worst} m in one frame`); assert(a.state === 'idle');
 }
@@ -31,8 +33,9 @@ for (const id of Object.keys(MOVES) as MoveId[]) for (const s of [1, -1] as cons
 }
 for (const id of Object.keys(MOVES) as MoveId[]) for (const s of [1, -1] as const) for (const lead of [240, 270, 300]) { // skills on the run, from different strides
   const a = new Animator(); a.running = true; for (let i = 0; i < lead; i++) a.step(1 / 120); assert(a.state === 'run' && a.v > 2.5, 'jogs on its own');
-  a.play(id, s); let prev = a.step(1 / 120), started = -1, worst = 0, deep = 0;
-  for (let i = 0; i < 400; i++) { const o = a.step(1 / 120); if (started < 0 && String(a.state) === 'skill') started = i; deep = Math.max(deep, bootOverlap(o, 7)[0], bootOverlap(o, 12)[0]); for (const k of [0, 1, 2, 7, 8, 9, 12, 13, 14, 17, 18, 19]) worst = Math.max(worst, Math.abs(o[k] - prev[k])); prev = o; }
+  a.play(id, s); let prev = a.step(1 / 120), started = -1, worst = 0, deep = 0, legs = 0, crossed = 0;
+  for (let i = 0; i < 400; i++) { const o = a.step(1 / 120), inside = legOverlap(o); legs = Math.max(legs, inside); if (inside > .03) crossed++; if (started < 0 && String(a.state) === 'skill') started = i; deep = Math.max(deep, bootOverlap(o, 7)[0], bootOverlap(o, 12)[0]); for (const k of [0, 1, 2, 7, 8, 9, 12, 13, 14, 17, 18, 19]) worst = Math.max(worst, Math.abs(o[k] - prev[k])); prev = o; }
+  assert(legs < .09 && crossed <= 12, `${id} on the run, legs cut through each other: ${legs} m, ${crossed} frames`);
   assert(started >= 0 && started <= 43, `${id} starts late`); assert.equal(String(a.state), 'run'); assert(worst < .16 && deep < .015, `${id} on the run: step ${worst}, overlap ${deep}`);
   assert(overreach(id, onTheRun(id)) < .04 + overreach(id), `${id} on the run overreaches`);
 }
