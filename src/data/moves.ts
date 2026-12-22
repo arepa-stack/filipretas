@@ -2,7 +2,8 @@
 // Angles in degrees, clockwise seen from above. Written for dirSign +1; the engine mirrors it for -1.
 //   hips: [t, f, r, h, yaw, lean forward, lean right]
 //   L/R:  [t, f, r, h, yaw, toe-down pitch]   (h = 0 means planted; steps get an automatic arc)
-//   ball: [t, f, r]
+//   ball: [t, f, r, (height off the ground)]
+//   lift: [t, amount] raises the arm opposite the playing foot
 //   touch: { foot, t:[from,to], o:[[f,r,h] ...] } ankle position relative to the ball centre while in contact
 const SOLE = 0.215; // ankle height over ball centre when the sole is on top
 export const START = { L: [0.02, -0.14, 0, -8, 0], R: [-0.06, 0.15, 0, 12, 0], hips: [0, 0, 0.93, 0, 10, 0], ball: [0.44, 0.07] };
@@ -11,7 +12,7 @@ const S = START;
 export type MoveId = 'ball_roll' | 'croqueta' | 'stepover' | 'heel_to_heel' | 'roulette' | 'mcgeady' | 'elastico';
 export type Key = number[];
 export interface Touch { foot: 'L' | 'R'; t: [number, number]; o: number[][] }
-export interface Move { dur: number; exit: number; hips: Key[]; L: Key[]; R: Key[]; ball: Key[]; touch: Touch[] }
+export interface Move { dur: number; exit: number; hips: Key[]; L: Key[]; R: Key[]; ball: Key[]; touch: Touch[]; lift?: Key[] }
 
 export const MOVES: Record<MoveId, Move> = {
   ball_roll: {
@@ -62,12 +63,13 @@ export const MOVES: Record<MoveId, Move> = {
     ball: [[0, ...S.ball], [.27, .47, .06], [.48, .30, .30], [.74, .24, .52], [1.25, .2, 1.6]],
     touch: [{ foot: 'R', t: [.28, .46], o: [[-.12, -.135, .02], [-.015, -.18, .02]] }, { foot: 'L', t: [.72, .78], o: [[.155, -.1, .03], [.155, -.08, .03]] }],
   },
-  elastico: {
-    dur: 1.15, exit: -38,
-    hips: [[0, ...S.hips], [.16, .05, -.06, .89, 8, 14, -7], [.40, .2, .25, .85, 20, 18, 22], [.6, .3, .06, .84, -22, 18, -15], [.84, .58, -.32, .88, -42, 21, -15], [1.15, .95, -.64, .93, -38, 17, -3]],
-    L: [[0, ...S.L], [.12, .12, -.22, 0, -6, 0], [.44, .12, -.22, 0, -8, 12], [.6, .12, -.22, 0, -25, 24], [.86, .66, -.62, 0, -38, 0], [1.02, .66, -.62, 0, -38, 22], [1.15, .85, -.75, .16, -38, 45]],
-    R: [[0, ...S.R], [.18, .32, -.02, .05, -15, 0], [.4, .4, .38, .05, 10, 5], [.6, .5, .16, .04, -45, 0], [.76, .62, .02, 0, -40, 0], [.88, .62, .02, 0, -38, 25], [1.15, 1.3, -.68, 0, -38, -5]],
-    ball: [[0, ...S.ball], [.18, .44, .10], [.41, .54, .50], [.61, .62, .0], [1.15, 1.45, -.92]],
-    touch: [{ foot: 'R', t: [.18, .6], o: [[-.12, -.135, .02], [-.1, -.15, .02], [-.07, -.165, .02], [-.06, -.17, .03], [-.09, -.13, .14], [-.1, -.01, .225], [-.02, .14, .12], [.05, .17, .03]] }], // outside of the boot, over the top, inside
+  elastico: { // timing and body shape studied from FC 27: long low lunge, ~0.3 s on the ball, opposite arm up, ball hops off the cut
+    dur: 1.0, exit: -38,
+    hips: [[0, ...S.hips], [.14, .08, -.04, .87, 6, 16, -6], [.3, .32, .2, .80, 16, 22, 20], [.42, .48, .18, .78, 0, 24, 8], [.54, .64, -.02, .80, -28, 20, -12], [.76, .92, -.32, .88, -42, 20, -10], [1.0, 1.42, -.62, .93, -38, 16, -2]],
+    L: [[0, ...S.L], [.1, .1, -.2, 0, -4, 0], [.26, .1, -.2, 0, -2, 14], [.44, .1, -.2, 0, -15, 50], [.8, 1.08, -.5, 0, -38, 0], [1.0, 1.08, -.5, 0, -38, 14]],
+    R: [[0, ...S.R], [.16, .3, -.03, .06, -15, 0], [.32, .55, .34, .03, 10, 0], [.44, .62, .28, .03, -40, 0], [.56, .74, .16, 0, -42, 0], [.68, .74, .16, 0, -40, 25], [.77, .74, .16, 0, -40, 50], [1.0, 1.15, -.2, .24, -38, 50]],
+    ball: [[0, ...S.ball, 0], [.18, .45, .09, 0], [.33, .6, .44, 0], [.47, .73, .04, .01], [.62, 1.0, -.22, .15], [.8, 1.4, -.55, 0], [1.0, 1.8, -.88, 0]],
+    touch: [{ foot: 'R', t: [.17, .47], o: [[-.12, -.135, .02], [-.1, -.15, .02], [-.07, -.165, .02], [-.06, -.17, .03], [-.09, -.13, .14], [-.1, -.01, .225], [-.02, .14, .12], [.05, .17, .03]] }], // outside of the boot, over the top, inside
+    lift: [[0, 0], [.12, .1], [.3, 1], [.46, 1], [.72, .1], [1.0, 0]],
   },
 };

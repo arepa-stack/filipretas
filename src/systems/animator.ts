@@ -1,7 +1,7 @@
 import { MOVES, START, type Key, type MoveId } from '../data/moves.ts';
 import { CLIPS, clipPose, type MocapState } from './mocap.ts';
 
-export interface Pose { hips: number[]; L: number[]; R: number[]; ball: number[]; arms: number }
+export interface Pose { hips: number[]; L: number[]; R: number[]; ball: number[]; arms: number; lift?: number }
 const D = Math.PI / 180, clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), smooth = (x: number) => (x = clamp(x, 0, 1), x * x * (3 - 2 * x));
 
 // Monotone cubic (PCHIP): smooth, never overshoots, so equal keys keep a planted foot planted.
@@ -46,8 +46,8 @@ const ankleH = (h: number, pitch: number) => ANKLE + h + .13 * Math.max(0, Math.
 
 /** Pose of a move at time t in the skill frame: {hips, L, R, ball, arms}; feet are ankle positions. */
 export function movePose(id: MoveId, t: number): Pose {
-  const m = MOVES[id], b = track(m.ball, t), ball = [b[0], b[1], BALL_R];
-  const pose: Pose = { hips: track(m.hips, t), ball, arms: .55 + .45 * Math.sin(Math.PI * clamp(t / m.dur, 0, 1)), L: [], R: [] };
+  const m = MOVES[id], b = track(m.ball, t), ball = [b[0], b[1], BALL_R + (b[2] || 0)];
+  const pose: Pose = { lift: m.lift && track(m.lift, t)[0], hips: track(m.hips, t), ball, arms: .55 + .45 * Math.sin(Math.PI * clamp(t / m.dur, 0, 1)), L: [], R: [] };
   for (const k of ['L', 'R'] as const) { const p = footTrack(m[k], t); p[2] = ankleH(p[2], p[4]); pose[k] = p; }
   for (const c of m.touch) {
     const [t0, t1] = c.t, ramp = .1, w = smooth(Math.min((t - t0 + ramp) / ramp, (t1 + ramp - t) / ramp));
@@ -108,13 +108,13 @@ export class Animator {
   offD = 1;
   out: number[] = this.world(idlePose(0));
 
-  // flat: 0-2 hips, 3 yaw, 4 pitch, 5 roll, 6 arms, 7-11 L foot, 12-16 R foot, 17-19 ball, 20 body heading
+  // flat: 0-2 hips, 3 yaw, 4 pitch, 5 roll, 6 arms, 7-11 L foot, 12-16 R foot, 17-19 ball, 20 body heading, 21 raised arm (+ left, - right)
   world(p: Pose): number[] {
     const s = Math.sin(this.th), c = Math.cos(this.th), m = this.m;
     const pt = (f: number, r: number, h: number) => [this.x + f * s - m * r * c, h, this.z + f * c + m * r * s];
     const yaw = (d: number) => this.th - m * d * D, foot = (q: number[]) => [...pt(q[0], q[1], q[2]), yaw(q[3]), q[4] * D];
     const [L, R] = m > 0 ? [p.L, p.R] : [p.R, p.L], h = p.hips;
-    return [...pt(h[0], h[1], h[2]), yaw(h[3]), h[4] * D, m * h[5] * D, p.arms, ...foot(L), ...foot(R), ...pt(p.ball[0], p.ball[1], p.ball[2]), this.state === 'skill' ? yaw(h[3]) : this.th];
+    return [...pt(h[0], h[1], h[2]), yaw(h[3]), h[4] * D, m * h[5] * D, p.arms, ...foot(L), ...foot(R), ...pt(p.ball[0], p.ball[1], p.ball[2]), this.state === 'skill' ? yaw(h[3]) : this.th, m * (p.lift || 0)];
   }
   local() { return this.state === 'skill' ? movePose(this.id, this.t) : this.state === 'run' ? runPose(this.mocap.dribble) : idlePose(this.mocap.idle); }
   // Inertialised transition: keep the old pose as an offset that decays, so no change of state ever pops.
