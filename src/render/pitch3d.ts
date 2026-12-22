@@ -147,7 +147,7 @@ export async function initPitch3D(container: HTMLElement) {
   function draw() {
     const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return;
     const s = renderer.getSize(new T.Vector2()); if (s.x !== w || s.y !== h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-    const { az, el, dist } = orbit, D = dist * Math.max(1, 1.25 / cam.aspect);
+    const { az, el, dist } = orbit, D = dist * Math.max(1, 1.6 / cam.aspect);
     cam.position.set(focus.x + Math.sin(az) * Math.cos(el) * D, .85 + Math.sin(el) * D, focus.z + Math.cos(az) * Math.cos(el) * D); cam.lookAt(focus.x, .85, focus.z);
     renderer.render(scene, cam);
   }
