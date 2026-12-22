@@ -147,11 +147,12 @@ export async function initPitch3D(container: HTMLElement) {
   function draw() {
     const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return;
     const s = renderer.getSize(new T.Vector2()); if (s.x !== w || s.y !== h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-    const { az, el, dist } = orbit, D = dist * Math.max(1, 1.6 / cam.aspect);
+    const { az, el, dist } = orbit, D = dist * Math.max(1, 1.25 / cam.aspect);
     cam.position.set(focus.x + Math.sin(az) * Math.cos(el) * D, .85 + Math.sin(el) * D, focus.z + Math.cos(az) * Math.cos(el) * D); cam.lookAt(focus.x, .85, focus.z);
     renderer.render(scene, cam);
   }
   placeDummy(); container.prepend(cv);
+  await renderer.compileAsync(scene, cam); step(0); draw(); // compile shaders while the loading message is still up
   return {
     play(id: MoveId, sign: 1 | -1) { if (an.state !== 'idle' || an.t > .3) placeDummy(); dA = Math.max(dA, .6); an.play(id, sign); prevSp = 0; if (dPos.distanceTo(v.set(an.x, 0, an.z)) > 2.6) placeDummy(); },
     face(a: number) { an.turn(Math.PI / 2 - a); if (an.state === 'idle') dA = 0; },
