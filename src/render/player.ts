@@ -49,11 +49,15 @@ export async function createPlayer(): Promise<Player> {
   // ---- Pose solver -------------------------------------------------------
   const wq: Record<string, T.Quaternion> = {}, Q = () => new T.Quaternion(), e = new T.Euler(), hipsParentInv = by.Hips.parent!.matrixWorld.clone().invert(), hipsParentQ = by.Hips.parent!.getWorldQuaternion(Q());
   const rot = (y: number, x: number, z: number) => Q().setFromEuler(e.set(x, y, z, 'YXZ'));
-  let mo: MocapState, heading = Q();
+  let mo: MocapState, heading = Q(), lean = [0, 0, 0];
+  const FEINT: Record<string, number> = { Hips: .55, Spine: .75, Spine1: .95, Spine2: 1.15, Neck: .7, Head: .35 };
   // Captured motion takes over the torso, head and arms; legs always go through IK so feet and ball stay exact.
   const captured = (name: string, q: T.Quaternion) => {
     if (!(name in BONE) || /Leg|Foot|Toe/.test(name)) return q;
-    for (const c of ['idle', 'dribble'] as const) { const w = mo[`${c}W`]; if (w > .002) q.slerp(Q().set(...boneDelta(c, name, mo[c])).premultiply(heading).multiply(restQ[name]), w); }
+    // body feints lean the whole upper body, growing from the hips to the shoulders; the arms open up to balance
+    const [pitch, roll, open] = lean, k = (FEINT[name] ?? 1) * mo.skillW, side = name.startsWith('Left') ? 1 : -1;
+    const tilt = heading.clone().multiply(rot(0, pitch * k, roll * k)); if (/Arm|Hand/.test(name)) tilt.multiply(rot(0, 0, side * (open + Math.max(0, side * roll) * .9) * mo.skillW));
+    for (const c of ['idle', 'dribble'] as const) { const w = mo[`${c}W`]; if (w > .002) q.slerp(Q().set(...boneDelta(c, name, mo[c])).premultiply(tilt).multiply(restQ[name]), w); }
     return q;
   };
   const setW = (name: string, q: T.Quaternion) => { q = captured(name, q.clone()); const b = by[name], pq = wq[b.parent!.name] || hipsParentQ; b.quaternion.copy(pq).invert().multiply(q); wq[name] = q; };
@@ -66,7 +70,7 @@ export async function createPlayer(): Promise<Player> {
   const spring = { L: 0, R: 0, tw: 0, look: null as number | null };
 
   function pose(o: number[], dt: number, mocap: MocapState) {
-    mo = mocap; heading = rot(o[20], 0, 0);
+    mo = mocap; heading = rot(o[20], 0, 0); lean = [o[4] - .22, o[5], o[6] * .3];
     const [hx, hy, hz, th, pit, rol, arms] = o, k = 1 - Math.exp(-dt * 13);
     by.Hips.position.set(hx, hy + drop, hz).applyMatrix4(hipsParentInv);
     const f = (i: number) => (o[i] - hx) * Math.sin(th) + (o[i + 2] - hz) * Math.cos(th), fl = f(7), fr = f(12);

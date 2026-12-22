@@ -2,7 +2,7 @@
 import data from '../data/mocap.json' with { type: 'json' };
 
 export type ClipName = keyof typeof data.clips;
-export interface MocapState { idle: number; dribble: number; idleW: number; dribbleW: number }
+export interface MocapState { idle: number; dribble: number; idleW: number; dribbleW: number; skillW: number }
 const ints = (s: string) => new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
 const load = (n: ClipName) => { const c = data.clips[n]; return { len: c.frames - 1, speed: c.speed, q: ints(c.q), hips: ints(c.hips), feet: ints(c.feet) }; };
 export const CLIPS = { idle: load('idle'), dribble: load('dribble') };

@@ -1,7 +1,7 @@
 // pnpm test — every move must stay inside leg reach, start/land on the ground, and really touch the ball.
 import assert from 'node:assert';
 import { MOVES, type MoveId } from '../src/data/moves.ts';
-import { movePose, Animator, ANKLE } from '../src/systems/animator.ts';
+import { movePose, Animator, ANKLE, bootOverlap } from '../src/systems/animator.ts';
 const LEG = .898, D = Math.PI / 180; let bad = 0;
 for (const id of Object.keys(MOVES) as MoveId[]) {
   const m = MOVES[id]; let over = 0, at = '', sink = 0;
@@ -17,9 +17,11 @@ for (const id of Object.keys(MOVES) as MoveId[]) {
   console.log(id.padEnd(13), 'overreach', (over * 100).toFixed(1) + 'cm', at, 'sink', sink.toFixed(3)); if (over > .06 || sink > .01) bad++;
 }
 for (const id of Object.keys(MOVES) as MoveId[]) for (const s of [1, -1] as const) { // no pops through a full idle->skill->run->idle cycle
-  const a = new Animator(); a.play(id, s); let prev = a.step(1 / 120), worst = 0;
-  for (let i = 0; i < 480; i++) { const o = a.step(1 / 120); for (let k = 0; k < 20; k++) if (![3, 10, 15].includes(k)) worst = Math.max(worst, Math.abs(o[k] - prev[k])); prev = o; }
-  assert(worst < .12, `${id} pops: ${worst} m in one frame`); assert(a.state === 'idle');
+  const a = new Animator(); a.play(id, s); let prev = a.step(1 / 120), worst = 0, spin = 0, deep = 0;
+  for (let i = 0; i < 480; i++) { const o = a.step(1 / 120); deep = Math.max(deep, bootOverlap(o, 7)[0], bootOverlap(o, 12)[0]); for (let k = 0; k < 20; k++) if ([4, 5, 11, 16].includes(k)) spin = Math.max(spin, Math.abs(o[k] - prev[k])); else if (![3, 10, 15].includes(k)) worst = Math.max(worst, Math.abs(o[k] - prev[k])); prev = o; }
+  assert(deep < .015, `${id} boot inside the ball: ${deep}`);
+  assert(spin < .16, `${id} spins: ${spin} rad in one frame`);
+  assert(worst < .1, `${id} pops: ${worst} m in one frame`); assert(a.state === 'idle');
 }
 { // captured idle and dribble: the retargeted feet stay in reach
   const a = new Animator(); let worst = 0;

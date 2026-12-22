@@ -75,6 +75,20 @@ function runPose(frame: number): Pose {
   return { ...clipPose('dribble', frame, ANKLE), arms: .3, ball: [.54 + .28 * Math.sin(Math.PI * Math.pow(u, .8)), .05, BALL_R] };
 }
 
+/** Deepest overlap of a boot (4.5 cm thick segment, heel to toe) with the ball: [depth, push direction x, y, z]. */
+export function bootOverlap(o: number[], i: number): [number, number, number, number] {
+  const sy = Math.sin(o[i + 3]), cy = Math.cos(o[i + 3]), sp = Math.sin(o[i + 4]), cp = Math.cos(o[i + 4]);
+  const x = o[i] - o[17], y = o[i + 1] - .075 * cp - o[18], z = o[i + 2] - o[19];
+  const s = clamp(-(x * sy * cp - y * sp + z * cy * cp), -.06, .19), dx = x + s * sy * cp, dy = y - s * sp, dz = z + s * cy * cp, d = Math.hypot(dx, dy, dz) || 1;
+  return [BALL_R + .045 - d, dx / d, dy / d, dz / d];
+}
+function keepOut(o: number[], i: number) {
+  for (let n = 0; n < 6; n++) {
+    const [depth, x, y, z] = bootOverlap(o, i); if (depth <= 0) return;
+    o[i] += x * depth; o[i + 1] = Math.max(ANKLE, o[i + 1] + y * depth); o[i + 2] += z * depth;
+  }
+}
+
 /** Drives idle -> skill -> run-out -> idle and returns one flat world-space pose per step. */
 export class Animator {
   x = 0;
@@ -86,7 +100,8 @@ export class Animator {
   id: MoveId = 'ball_roll';
   t = 0;
   /** clip frames and how much each one drives the upper body */
-  mocap: MocapState = { idle: 0, dribble: 0, idleW: 1, dribbleW: 0 };
+  mocap: MocapState = { idle: 0, dribble: 0, idleW: 1, dribbleW: 0, skillW: 0 };
+  stride: number[] = [];
   v = 0;
   off: number[] | null = null;
   offT = 0;
@@ -109,14 +124,35 @@ export class Animator {
     this.offT = 0; this.offD = time;
   }
   play(id: MoveId, sign: 1 | -1) {
-    const o = this.out; this.x = o[0]; this.z = o[2]; this.th = this.face; this.id = id; this.m = sign; this.enter('skill', .2);
+    const o = this.out; this.x = o[0]; this.z = o[2]; this.th = this.face; this.id = id; this.m = sign; this.stride = this.matchStride(); this.enter('skill', .2);
   }
   turn(th: number) { this.face = th; if (this.state === 'idle' && Math.abs(Math.sin((th - this.th) / 2)) > .01) { this.th = th; this.enter('idle', .45); } }
+  // Upper body for a skill: the captured dribble played forwards at a varying rate (0-2x) so its feet follow ours.
+  // Viterbi over clip frames, one step per 1/30 s; ends near the stride the run will start on.
+  matchStride() {
+    const n = CLIPS.dribble.len, T = Math.ceil(MOVES[this.id].dur * 30) + 1, back: number[][] = [];
+    const clip = Array.from({ length: n }, (_, f) => { const p = runPose(f); return [p.L[0] - p.R[0], p.L[2], p.R[2]]; });
+    let cost = clip.map((_, f) => { const d = Math.abs(f - this.mocap.dribble % n); return this.mocap.dribbleW * .02 * Math.min(d, n - d) ** 2; });
+    for (let i = 0; i < T; i++) {
+      const p = movePose(this.id, i / 30), y = p.hips[3] * D, along = (q: number[]) => q[0] * Math.cos(y) + q[1] * Math.sin(y), [L, R] = this.m > 0 ? [p.L, p.R] : [p.R, p.L];
+      const step = back[i] = [] as number[];
+      cost = clip.map((c, f) => {
+        let from = f, best = Infinity;
+        for (const [a, pay] of [[0, .012], [1, 0], [2, .006]]) { const g = (f - a + n) % n; if (cost[g] + pay < best) { best = cost[g] + pay; from = g; } }
+        step[f] = from; return best + (c[0] - (along(L) - along(R))) ** 2 + .5 * ((c[1] - L[2]) ** 2 + (c[2] - R[2]) ** 2);
+      });
+    }
+    let f = cost.indexOf(Math.min(...cost)); const path = [f];
+    for (let i = T - 1; i > 0; i--) path.unshift(f = back[i][f]);
+    for (let i = 1; i < T; i++) while (path[i] < path[i - 1]) path[i] += n; // unwrap the loop
+    return path.map((_, i) => { let s = 0, w = 0; for (let j = Math.max(0, i - 3); j <= Math.min(T - 1, i + 3); j++) { const k = 4 - Math.abs(i - j); s += path[j] * k; w += k; } return s / w; });
+  }
   // Enter the run on the captured frame whose feet, and where they are heading, best match the end of the skill.
   bestStride(e: number[]) {
-    let best = 0, cost = Infinity; const prev = this.out;
+    let best = 0, cost = Infinity; const prev = this.out, n0 = CLIPS.dribble.len, at = this.mocap.dribble % n0;
     for (let f = 0; f < CLIPS.dribble.len; f++) {
-      const n = this.world(runPose(f)), q = this.world(runPose(f + 1)); let c = 0;
+      const n = this.world(runPose(f)), q = this.world(runPose(f + 1)), d = Math.abs(f - at); let c = .0004 * Math.min(d, n0 - d) ** 2; // stay near the stride the arms are on
+     
       for (const i of [7, 8, 9, 12, 13, 14]) c += (n[i] - e[i]) ** 2 + .15 * ((q[i] - n[i]) - Math.sign(e[i] - prev[i]) * Math.min(.12, Math.abs(e[i] - prev[i]) * 4)) ** 2;
       if (c < cost) { cost = c; best = f; }
     }
@@ -135,7 +171,8 @@ export class Animator {
       else { this.x += Math.sin(this.th) * this.v * dt; this.z += Math.cos(this.th) * this.v * dt; this.mocap.dribble += dt * 30 * this.v / CLIPS.dribble.speed; }
     }
     const mo = this.mocap, k = 1 - Math.exp(-dt * 10);
-    mo.idleW += (+(this.state === 'idle') - mo.idleW) * k; mo.dribbleW += (+(this.state === 'run') - mo.dribbleW) * k;
+    mo.idleW += (+(this.state === 'idle') - mo.idleW) * k; mo.dribbleW += ((this.state === 'run' ? 1 : this.state === 'skill' ? .85 : 0) - mo.dribbleW) * k; mo.skillW += (+(this.state === 'skill') - mo.skillW) * k;
+    if (this.state === 'skill') { const u = Math.min(this.t * 30, this.stride.length - 1.001), i = u | 0; mo.dribble = this.stride[i] + (this.stride[i + 1] - this.stride[i]) * (u - i); }
     const o = this.world(this.local());
     if (this.off) {
       this.offT += dt; const u = this.offT / this.offD;
@@ -145,6 +182,7 @@ export class Animator {
         if (this.state === 'idle') for (const i of [7, 12]) o[i + 1] += Math.sin(Math.PI * u) * Math.min(.12, Math.hypot(this.off[i], this.off[i + 2]) * .3);
       }
     }
+    keepOut(o, 7); keepOut(o, 12);
     return this.out = o;
   }
 }
