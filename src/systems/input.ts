@@ -17,6 +17,15 @@ document.querySelectorAll<HTMLElement>('#speed-buttons button').forEach(b => b.o
   });
 });
 
+document.querySelectorAll<HTMLElement>('#pace-buttons button').forEach(b => b.onclick = () => {
+  view.running = b.dataset.run === '1';
+  view.pitch?.setRunning(view.running);
+  document.querySelectorAll<HTMLElement>('#pace-buttons button').forEach(o => {
+    o.setAttribute('aria-pressed', String(o === b));
+    o.className = 'px-2 py-1 rounded text-[11px] font-bold ' + (o === b ? 'bg-[#06b6d4] text-[#0b101b]' : 'text-slate-300');
+  });
+});
+
 // Stick RS Táctil/Mouse
 export const stickContainer = el('stick-container');
 let stickPointerId: number | null = null;

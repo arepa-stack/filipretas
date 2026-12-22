@@ -1,7 +1,7 @@
 // pnpm test — every move must stay inside leg reach, start/land on the ground, and really touch the ball.
 import assert from 'node:assert';
 import { MOVES, type MoveId } from '../src/data/moves.ts';
-import { movePose, Animator, ANKLE, bootOverlap } from '../src/systems/animator.ts';
+import { movePose, Animator, ANKLE, bootOverlap, onTheRun, overreach } from '../src/systems/animator.ts';
 const LEG = .898, D = Math.PI / 180; let bad = 0;
 for (const id of Object.keys(MOVES) as MoveId[]) {
   const m = MOVES[id]; let over = 0, at = '', sink = 0;
@@ -27,5 +27,12 @@ for (const id of Object.keys(MOVES) as MoveId[]) for (const s of [1, -1] as cons
   const a = new Animator(); let worst = 0;
   for (const s of ['idle', 'run'] as const) for (let i = 0; i < 1300; i++) { a.v = 3; if (s === 'run') { a.state = 'run'; a.t = 0; } const o = a.step(1 / 120); for (const k of [7, 12]) worst = Math.max(worst, Math.hypot(o[k] - o[0], o[k + 1] - o[1], o[k + 2] - o[2]) - LEG - .11); }
   console.log('mocap overreach', (worst * 100).toFixed(1) + 'cm'); assert(worst < .06);
+}
+for (const id of Object.keys(MOVES) as MoveId[]) for (const s of [1, -1] as const) for (const lead of [240, 270, 300]) { // skills on the run, from different strides
+  const a = new Animator(); a.running = true; for (let i = 0; i < lead; i++) a.step(1 / 120); assert(a.state === 'run' && a.v > 2.5, 'jogs on its own');
+  a.play(id, s); let prev = a.step(1 / 120), started = -1, worst = 0, deep = 0;
+  for (let i = 0; i < 400; i++) { const o = a.step(1 / 120); if (started < 0 && String(a.state) === 'skill') started = i; deep = Math.max(deep, bootOverlap(o, 7)[0], bootOverlap(o, 12)[0]); for (const k of [0, 1, 2, 7, 8, 9, 12, 13, 14, 17, 18, 19]) worst = Math.max(worst, Math.abs(o[k] - prev[k])); prev = o; }
+  assert(started >= 0 && started <= 43, `${id} starts late`); assert.equal(String(a.state), 'run'); assert(worst < .16 && deep < .015, `${id} on the run: step ${worst}, overlap ${deep}`);
+  assert(overreach(id, onTheRun(id)) < .04 + overreach(id), `${id} on the run overreaches`);
 }
 assert.equal(bad, 0, 'overreach'); console.log('ok');

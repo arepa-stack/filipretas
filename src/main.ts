@@ -21,6 +21,7 @@ initPitch3D(el('pitch-container')).then(p => {
   p.select(skillState.selectedId);
   p.face(skillState.facingAngle);
   p.setSpeed(view.speed);
+  p.setRunning(view.running);
   view.pitch = p;
   el('pitch-status').remove();
 }).catch(err => {

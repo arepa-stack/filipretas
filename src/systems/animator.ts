@@ -44,11 +44,51 @@ function offsetAt(o: number[][], u: number) {
 export const ANKLE = .126, BALL_R = .11;
 const ankleH = (h: number, pitch: number) => ANKLE + h + .13 * Math.max(0, Math.sin(pitch * D));
 
+// ---- Skills on the run -------------------------------------------------
+// The whole choreography is carried forward, bending towards the exit direction. Hips and ball follow the carry
+// continuously; a planted foot gets one constant offset for its whole stance, so it never slides.
+const JOG = 2.9;
+interface Moving { L: Key[]; R: Key[]; carry(t: number): [number, number]; speed: number }
+function moving(id: MoveId, speed: number): Moving {
+  const m = MOVES[id], path: [number, number][] = [[0, 0]], dt = 1 / 120, n = Math.ceil((m.dur + .1) / dt);
+  for (let i = 1; i <= n; i++) {
+    const t = (i - .5) * dt, v = speed + (JOG - .4 - speed) * Math.exp(-t / .12), a = m.exit * D * smooth((t / m.dur - .35) / .45), p = path[i - 1];
+    path.push([p[0] + v * Math.cos(a) * dt, p[1] + v * Math.sin(a) * dt]);
+  }
+  const carry = (t: number): [number, number] => { const u = clamp(t / dt, 0, n - .001), i = u | 0, k = u - i, a = path[i], b = path[i + 1]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
+  const foot = (keys: Key[]) => {
+    const out: Key[] = [], same = (a: Key, b: Key) => a[1] === b[1] && a[2] === b[2];
+    for (let i = 0; i < keys.length;) {
+      let j = i; while (j + 1 < keys.length && same(keys[i], keys[j + 1])) j++;
+      const c = carry((keys[i][0] + keys[j][0]) / 2); for (; i <= j; i++) { const k = keys[i].slice(); k[1] += c[0]; k[2] += c[1]; out.push(k); }
+    }
+    return out;
+  };
+  return { L: foot(m.L), R: foot(m.R), carry, speed };
+}
+/** How far the feet are asked to go beyond the leg's length, in metres. */
+export function overreach(id: MoveId, run?: Moving) {
+  let over = 0;
+  for (let t = 0; t <= MOVES[id].dur; t += 1 / 60) {
+    const p = movePose(id, t, run), [f, r, h, yaw] = p.hips, s = Math.sin(yaw * D) * .095, c = Math.cos(yaw * D) * .095;
+    over = Math.max(over, Math.hypot(p.L[0] - f - s, p.L[1] - r + c, p.L[2] - h) - .898, Math.hypot(p.R[0] - f + s, p.R[1] - r - c, p.R[2] - h) - .898);
+  }
+  return over;
+}
+const RUN: Partial<Record<MoveId, Moving>> = {};
+/** The fastest running version of a skill that the legs can still reach. */
+export function onTheRun(id: MoveId): Moving {
+  if (!RUN[id]) { let v = 2.6; const limit = Math.max(.03, overreach(id) + .01); while (v > .2 && overreach(id, moving(id, v)) > limit) v -= .1; RUN[id] = moving(id, v); }
+  return RUN[id]!;
+}
+
 /** Pose of a move at time t in the skill frame: {hips, L, R, ball, arms}; feet are ankle positions. */
-export function movePose(id: MoveId, t: number): Pose {
-  const m = MOVES[id], b = track(m.ball, t), ball = [b[0], b[1], BALL_R + (b[2] || 0)];
-  const pose: Pose = { lift: m.lift && track(m.lift, t)[0], hips: track(m.hips, t), ball, arms: .55 + .45 * Math.sin(Math.PI * clamp(t / m.dur, 0, 1)), L: [], R: [] };
-  for (const k of ['L', 'R'] as const) { const p = footTrack(m[k], t); p[2] = ankleH(p[2], p[4]); pose[k] = p; }
+export function movePose(id: MoveId, t: number, run?: Moving): Pose {
+  const m = MOVES[id], b = track(m.ball, t), hips = track(m.hips, t);
+  if (run) { const [f, r] = run.carry(t); b[0] += f; b[1] += r; hips[0] += f; hips[1] += r; }
+  const ball = [b[0], b[1], BALL_R + (b[2] || 0)];
+  const pose: Pose = { lift: m.lift && track(m.lift, t)[0], hips, ball, arms: .55 + .45 * Math.sin(Math.PI * clamp(t / m.dur, 0, 1)), L: [], R: [] };
+  for (const k of ['L', 'R'] as const) { const p = footTrack((run || m)[k], t); p[2] = ankleH(p[2], p[4]); pose[k] = p; }
   for (const c of m.touch) {
     const [t0, t1] = c.t, ramp = .1, w = smooth(Math.min((t - t0 + ramp) / ramp, (t1 + ramp - t) / ramp));
     if (w <= 0) continue;
@@ -102,6 +142,10 @@ export class Animator {
   /** clip frames and how much each one drives the upper body */
   mocap: MocapState = { idle: 0, dribble: 0, idleW: 1, dribbleW: 0, skillW: 0 };
   stride: number[] = [];
+  /** true: keeps jogging with the ball and does the skills at pace */
+  running = false;
+  run?: Moving;
+  pending: { id: MoveId; sign: 1 | -1; wait: number } | null = null;
   v = 0;
   off: number[] | null = null;
   offT = 0;
@@ -116,7 +160,7 @@ export class Animator {
     const [L, R] = m > 0 ? [p.L, p.R] : [p.R, p.L], h = p.hips;
     return [...pt(h[0], h[1], h[2]), yaw(h[3]), h[4] * D, m * h[5] * D, p.arms, ...foot(L), ...foot(R), ...pt(p.ball[0], p.ball[1], p.ball[2]), this.state === 'skill' ? yaw(h[3]) : this.th, m * (p.lift || 0)];
   }
-  local() { return this.state === 'skill' ? movePose(this.id, this.t) : this.state === 'run' ? runPose(this.mocap.dribble) : idlePose(this.mocap.idle); }
+  local() { return this.state === 'skill' ? movePose(this.id, this.t, this.run) : this.state === 'run' ? runPose(this.mocap.dribble) : idlePose(this.mocap.idle); }
   // Inertialised transition: keep the old pose as an offset that decays, so no change of state ever pops.
   enter(state: 'idle' | 'skill' | 'run', time: number) {
     this.state = state; this.t = 0; const n = this.world(this.local());
@@ -124,7 +168,21 @@ export class Animator {
     this.offT = 0; this.offD = time;
   }
   play(id: MoveId, sign: 1 | -1) {
-    const o = this.out; this.x = o[0]; this.z = o[2]; this.th = this.face; this.id = id; this.m = sign; this.stride = this.matchStride(); this.enter('skill', .2);
+    if (this.running && this.state === 'run' && this.v > 1.5) this.pending = { id, sign, wait: this.untilStride(id, sign) };
+    else this.start(id, sign);
+  }
+  // Seconds (0.35 at most) until the playing foot is behind and the other one is planted under the body.
+  untilStride(id: MoveId, sign: 1 | -1) {
+    const left = (MOVES[id].touch[0].foot === 'L') === sign > 0, rate = 30 * this.v / CLIPS.dribble.speed; let best = 0, cost = Infinity;
+    for (let w = 0; w <= .35; w += 1 / 60) {
+      const p = runPose(this.mocap.dribble + w * rate), [play, stand] = left ? [p.L, p.R] : [p.R, p.L];
+      const c = (play[0] - p.hips[0] + .25) ** 2 + (stand[0] - p.hips[0]) ** 2 + 4 * (stand[2] - ANKLE) ** 2 + .1 * w; if (c < cost) { cost = c; best = w; }
+    }
+    return best;
+  }
+  start(id: MoveId, sign: 1 | -1) {
+    this.pending = null; const moving = this.running && this.state === 'run' && this.v > 1.5; this.run = moving ? onTheRun(id) : undefined;
+    const o = this.out; this.x = o[0]; this.z = o[2]; if (!moving) this.th = this.face; this.id = id; this.m = sign; this.stride = this.matchStride(); this.enter('skill', .2);
   }
   turn(th: number) { this.face = th; if (this.state === 'idle' && Math.abs(Math.sin((th - this.th) / 2)) > .01) { this.th = th; this.enter('idle', .45); } }
   // Upper body for a skill: the captured dribble played forwards at a varying rate (0-2x) so its feet follow ours.
@@ -134,7 +192,7 @@ export class Animator {
     const clip = Array.from({ length: n }, (_, f) => { const p = runPose(f); return [p.L[0] - p.R[0], p.L[2], p.R[2]]; });
     let cost = clip.map((_, f) => { const d = Math.abs(f - this.mocap.dribble % n); return this.mocap.dribbleW * .02 * Math.min(d, n - d) ** 2; });
     for (let i = 0; i < T; i++) {
-      const p = movePose(this.id, i / 30), y = p.hips[3] * D, along = (q: number[]) => q[0] * Math.cos(y) + q[1] * Math.sin(y), [L, R] = this.m > 0 ? [p.L, p.R] : [p.R, p.L];
+      const p = movePose(this.id, i / 30, this.run), y = p.hips[3] * D, along = (q: number[]) => q[0] * Math.cos(y) + q[1] * Math.sin(y), [L, R] = this.m > 0 ? [p.L, p.R] : [p.R, p.L];
       const step = back[i] = [] as number[];
       cost = clip.map((c, f) => {
         let from = f, best = Infinity;
@@ -158,15 +216,20 @@ export class Animator {
     }
     return best;
   }
-  recenter() { const dx = this.x, dz = this.z; for (const i of [0, 7, 12, 17]) { this.out[i] -= dx; this.out[i + 2] -= dz; } this.x = this.z = 0; return [dx, dz]; }
+  shift(dx: number, dz: number) { this.x -= dx; this.z -= dz; for (const i of [0, 7, 12, 17]) { this.out[i] -= dx; this.out[i + 2] -= dz; } }
   step(dt: number) {
     this.t += dt; this.mocap.idle += dt * 30;
+    if (this.pending && (this.pending.wait -= dt) <= 0) this.start(this.pending.id, this.pending.sign);
+    if (this.running && this.state === 'idle' && this.t > .3) { this.v = 1.2; this.mocap.dribble = 4; this.enter('run', .45); }
     if (this.state === 'skill' && this.t >= MOVES[this.id].dur) {
-      const mv = MOVES[this.id], e = this.world(movePose(this.id, mv.dur));
+      const mv = MOVES[this.id], e = this.world(movePose(this.id, mv.dur, this.run));
       this.x = e[0]; this.z = e[2]; this.th -= this.m * mv.exit * D; this.v = VMAX * .8;
       this.m = 1; this.state = 'run'; this.mocap.dribble = this.bestStride(e); this.enter('run', .3);
     } else if (this.state === 'run') {
-      this.v = this.t < .55 ? Math.min(VMAX, this.v + 3 * dt) : this.v - 6.5 * dt;
+      if (this.running) {
+        this.v += clamp((this.t < .5 ? VMAX : JOG) - this.v, -2 * dt, 3 * dt);
+        const turn = this.face - this.th; this.th += clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -.6, .6) * 3 * dt; // curve back to the chosen direction
+      } else this.v = this.t < .55 ? Math.min(VMAX, this.v + 3 * dt) : this.v - 6.5 * dt;
       if (this.v <= 1.1) { this.th = this.face; this.enter('idle', .5); }
       else { this.x += Math.sin(this.th) * this.v * dt; this.z += Math.cos(this.th) * this.v * dt; this.mocap.dribble += dt * 30 * this.v / CLIPS.dribble.speed; }
     }
