@@ -1,5 +1,5 @@
 import type { MoveId } from './data/moves.ts';
-import type { DirKey } from './data/skills.ts';
+import type { DirKey, SkillMod } from './data/skills.ts';
 import type { Mods, ShotId } from './data/shots.ts';
 import type { Pitch3D } from './render/pitch3d.ts';
 
@@ -27,8 +27,12 @@ export const skillState = {
   orientationMode: 'right' as DirKey | 'random',
   currentDirKey: 'right' as DirKey,
   facingAngle: 0,
-  l1Toggled: false,
-  l1Held: false,
+  modsToggle: { l1: false, l2: false, r1: false, r2: false } as Record<SkillMod, boolean>,
+  modsHeld: { l1: false, l2: false, r1: false, r2: false } as Record<SkillMod, boolean>,
+  /** left stick (gamepad or WASD) and buttons pressed since the last frame */
+  left: { x: 0, y: 0 },
+  pressed: { K: false, P: false },
+  starFilter: 0,
   streak: 0,
   attempts: 0,
   hits: 0,
@@ -47,7 +51,9 @@ export const gesture = {
   cooldownUntil: 0,
   holdStart: 0,
   holdSector: null as Sector | null,
-  flickStage: null as { firstSector: Sector; time: number } | null
+  flickStage: null as { firstSector: Sector; time: number } | null,
+  /** progress through a 'seq' skill */
+  step: 0, stepAt: 0, sign: 0 as -1 | 0 | 1, matched: false, release: false
 };
 
 export const shotState = {

@@ -1,12 +1,12 @@
 import { audioState, ensureAudio } from '../audio/soundEngine.ts';
 import type { MoveId } from '../data/moves.ts';
-import type { DirKey } from '../data/skills.ts';
+import type { DirKey, SkillMod } from '../data/skills.ts';
 import type { ModKey, ShotId } from '../data/shots.ts';
 import { el } from '../dom.ts';
 import { app, shotState, skillState, view } from '../state.ts';
-import { selectShot, selectSkill, setMsg, setOrientationMode } from '../ui/hud.ts';
+import { renderSkillCatalog, selectShot, selectSkill, setMsg, setOrientationMode, shownSkills, updateSkillModsUI } from '../ui/hud.ts';
 import { startChallenge, switchMode, switchTab } from './challenge.ts';
-import { getActiveSkill, isSkillL1Active } from './gestures.ts';
+import { getActiveSkill } from './gestures.ts';
 import { beginShotPress, executeShot, getActiveShot, releaseShotPress, updateShotModButtonsUI } from './shooting.ts';
 
 document.querySelectorAll<HTMLElement>('#speed-buttons button').forEach(b => b.onclick = () => {
@@ -59,17 +59,23 @@ export function releaseStick(e: PointerEvent) {
 stickContainer.addEventListener('pointerup', releaseStick);
 stickContainer.addEventListener('pointercancel', releaseStick);
 
-// Botón L1 en Skills (Toggle)
-export const btnSkillL1 = el('btn-skill-l1');
-export function updateSkillL1UI() {
-  const on = isSkillL1Active();
-  btnSkillL1.className = 'touch-lock w-14 h-16 sm:w-16 sm:h-20 rounded-2xl border-2 font-black text-sm flex flex-col items-center justify-center gap-0.5 transition active:scale-95 ' +
-    (on ? 'border-[#f59e0b] bg-[#f59e0b]/25 text-[#f59e0b] glow-gold' : 'border-slate-700 bg-[#182235] text-slate-300');
-}
-btnSkillL1.addEventListener('click', () => {
-  skillState.l1Toggled = !skillState.l1Toggled;
-  updateSkillL1UI();
+// Botones de los regates: L1/L2/R1/R2 (tocar los deja activos), amague y R3
+document.querySelectorAll<HTMLElement>('#skill-buttons [data-mod]').forEach(b => b.addEventListener('click', () => {
+  const m = b.dataset.mod as SkillMod; skillState.modsToggle[m] = !skillState.modsToggle[m]; updateSkillModsUI();
+}));
+document.querySelectorAll<HTMLElement>('#skill-buttons [data-press]').forEach(b => b.addEventListener('pointerdown', () => { ensureAudio(); skillState.pressed[b.dataset.press as 'K' | 'P'] = true; }));
+document.querySelectorAll<HTMLElement>('#star-filter button').forEach(b => b.onclick = () => {
+  skillState.starFilter = Number(b.dataset.stars); renderSkillCatalog(); el('skill-list').scrollTop = 0;
+  if (!(app.mode === 'challenge' && app.challengeActive) && !shownSkills().some(s => s.id === skillState.selectedId)) selectSkill(shownSkills()[0].id);
 });
+const MOD_KEYS: Record<string, SkillMod> = { q: 'l1', z: 'l2', e: 'r1', c: 'r2' };
+const arrows = new Set<string>();
+function moveKey(k: string, down: boolean) { // WASD es el stick izquierdo
+  if (!'wasd'.includes(k)) return;
+  if (down) arrows.add(k); else arrows.delete(k);
+  const x = +arrows.has('d') - +arrows.has('a'), y = +arrows.has('s') - +arrows.has('w'), n = Math.hypot(x, y) || 1;
+  skillState.left.x = x / n; skillState.left.y = y / n;
+}
 
 // Modificadores L1/L2/R1 en Shoots (Toggle táctil)
 (['l1', 'l2', 'r1'] as ModKey[]).forEach(k => {
@@ -101,7 +107,13 @@ window.addEventListener('pointerup', () => { if (shotState.charging) releaseShot
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
-  if (k === 'q') { skillState.l1Held = true; shotState.modsHeld.l1 = true; updateSkillL1UI(); updateShotModButtonsUI(); }
+  if (MOD_KEYS[k]) { skillState.modsHeld[MOD_KEYS[k]] = true; updateSkillModsUI(); }
+  if (app.activeTab === 'skills') {
+    if (k.length === 1) moveKey(k, true);
+    if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); skillState.pressed.K = true; }
+    if (k === 'r') skillState.pressed.P = true;
+  }
+  if (k === 'q') { shotState.modsHeld.l1 = true; updateShotModButtonsUI(); }
   if (k === 'z') { shotState.modsHeld.l2 = true; updateShotModButtonsUI(); }
   if (k === 'e') { shotState.modsHeld.r1 = true; updateShotModButtonsUI(); }
   if (app.activeTab === 'shoots') {
@@ -113,14 +125,16 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   const k = e.key.toLowerCase();
-  if (k === 'q') { skillState.l1Held = false; shotState.modsHeld.l1 = false; updateSkillL1UI(); updateShotModButtonsUI(); }
+  if (MOD_KEYS[k]) { skillState.modsHeld[MOD_KEYS[k]] = false; updateSkillModsUI(); }
+  if (k.length === 1) moveKey(k, false);
+  if (k === 'q') { shotState.modsHeld.l1 = false; updateShotModButtonsUI(); }
   if (k === 'z') { shotState.modsHeld.l2 = false; updateShotModButtonsUI(); }
   if (k === 'e') { shotState.modsHeld.r1 = false; updateShotModButtonsUI(); }
   if (app.activeTab === 'shoots' && e.code === 'Space') { e.preventDefault(); releaseShotPress(); }
 });
 
 // Gamepad API (PS4/PS5/Xbox)
-let prevGpShoot = false;
+let prevGpShoot = false, prevCross = false, prevR3 = false, shotAt = -1e9;
 window.addEventListener('gamepadconnected', () => { app.gamepadConnected = true; updateGamepadUI(); });
 window.addEventListener('gamepaddisconnected', () => { app.gamepadConnected = false; updateGamepadUI(); });
 
@@ -144,7 +158,13 @@ export function pollGamepad() {
   const l2 = pad.buttons[6]?.pressed || false;
   const shootBtn = pad.buttons[1]?.pressed || false; // ○ / B
 
-  skillState.l1Held = l1; updateSkillL1UI();
+  const r2 = pad.buttons[7]?.pressed || false, cross = pad.buttons[0]?.pressed || false, r3 = pad.buttons[11]?.pressed || false, now = performance.now();
+  skillState.modsHeld = { l1, l2, r1, r2 }; updateSkillModsUI();
+  if (shootBtn || pad.buttons[2]?.pressed) shotAt = now; // ○ o □ y enseguida ✕: amague
+  if (cross && !prevCross && now - shotAt < 450) { skillState.pressed.K = true; shotAt = -1e9; }
+  if (r3 && !prevR3) skillState.pressed.P = true;
+  prevCross = cross; prevR3 = r3;
+  if (app.activeTab === 'skills') { skillState.left.x = pad.axes[0] || 0; skillState.left.y = pad.axes[1] || 0; if (Math.hypot(skillState.left.x, skillState.left.y) > .45 && stickPointerId === null) skillState.stick.source = 'gamepad'; }
   shotState.modsHeld.l1 = l1; shotState.modsHeld.r1 = r1; shotState.modsHeld.l2 = l2;
   updateShotModButtonsUI();
 

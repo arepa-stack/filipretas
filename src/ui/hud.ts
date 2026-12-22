@@ -3,7 +3,7 @@ import { DIR_KEYS, DIRECTIONS, SKILLS, type DirKey } from '../data/skills.ts';
 import { SHOTS, type ShotId } from '../data/shots.ts';
 import { el } from '../dom.ts';
 import { app, shotState, skillState, view } from '../state.ts';
-import { getActiveSkill, resetGestureTracker } from '../systems/gestures.ts';
+import { getActiveSkill, isModActive, resetGestureTracker } from '../systems/gestures.ts';
 import { getActiveShot } from '../systems/shooting.ts';
 
 const bannerTimers: Record<string, number> = {};
@@ -28,11 +28,20 @@ export function setMsg(id: string, text: string, type: 'success' | 'fail' | 'neu
   else node.className += 'text-slate-300 bg-[#0b101b] border-slate-800';
 }
 
+/** Skills that pass the star filter; the challenge draws from these too. */
+export const shownSkills = () => SKILLS.filter(s => !skillState.starFilter || s.stars === skillState.starFilter);
+
 export function renderSkillCatalog() {
   const list = el('skill-list');
   const sel = el<HTMLSelectElement>('mobile-skill-select');
+  const at = list.scrollTop;
   list.innerHTML = ''; sel.innerHTML = '';
-  SKILLS.forEach(s => {
+  document.querySelectorAll<HTMLElement>('#star-filter button').forEach(b => {
+    const on = Number(b.dataset.stars) === skillState.starFilter; b.setAttribute('aria-pressed', String(on));
+    b.className = 'px-2 py-1 rounded-lg text-[11px] font-bold border transition ' + (on ? 'bg-[#f59e0b]/20 border-[#f59e0b] text-[#f59e0b]' : 'bg-[#0b101b] border-slate-700 text-slate-300');
+  });
+  el('skill-count').textContent = `${shownSkills().length} regates`;
+  shownSkills().forEach(s => {
     const stars = '★'.repeat(s.stars);
     const active = s.id === skillState.selectedId;
     const opt = document.createElement('option');
@@ -55,6 +64,15 @@ export function renderSkillCatalog() {
     btn.onclick = () => { if (!(app.mode === 'challenge' && app.challengeActive)) selectSkill(s.id); };
     list.appendChild(btn);
   });
+  list.scrollTop = at;
+}
+
+export function updateSkillModsUI() {
+  document.querySelectorAll<HTMLElement>('#skill-buttons [data-mod]').forEach(b => {
+    const on = isModActive(b.dataset.mod as 'l1'); b.setAttribute('aria-pressed', String(on));
+    for (const c of ['border-[#f59e0b]', 'text-[#f59e0b]', 'glow-gold']) b.classList.toggle(c, on);
+    for (const c of ['border-slate-700', 'text-slate-300']) b.classList.toggle(c, !on);
+  });
 }
 
 export function selectSkill(id: MoveId) {
@@ -68,8 +86,12 @@ export function selectSkill(id: MoveId) {
   el('mobile-skill-combo').textContent = s.combo;
   el('active-skill-desc').textContent = s.shortDesc;
   el('skill-instruction').textContent = s.instruction;
-  el<HTMLSelectElement>('mobile-skill-select').value = id;
+  for (const m of ['l1', 'l2', 'r1', 'r2'] as const) skillState.modsToggle[m] = false;
+  document.querySelectorAll<HTMLElement>('#skill-buttons [data-mod]').forEach(b => b.classList.toggle('hidden', !s.mods.includes(b.dataset.mod as 'l1')));
+  document.querySelectorAll<HTMLElement>('#skill-buttons [data-press]').forEach(b => b.classList.toggle('hidden', !s.seq.includes(b.dataset.press as 'K')));
+  updateSkillModsUI();
   renderSkillCatalog();
+  el<HTMLSelectElement>('mobile-skill-select').value = id;
 }
 
 export function renderShotCatalog() {

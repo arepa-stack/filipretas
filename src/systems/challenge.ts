@@ -1,11 +1,10 @@
 import { ensureAudio, playSound } from '../audio/soundEngine.ts';
-import { SKILLS } from '../data/skills.ts';
 import { SHOTS } from '../data/shots.ts';
 import { el } from '../dom.ts';
 import { resizeShotPitch } from '../render/shotView.ts';
 import { resizeStick } from '../render/stickView.ts';
 import { app, shotState, skillState, type Mode, type Tab } from '../state.ts';
-import { applyRandomOrientation, selectShot, selectSkill, updateShotStatsUI, updateSkillStatsUI } from '../ui/hud.ts';
+import { applyRandomOrientation, selectShot, selectSkill, shownSkills, updateShotStatsUI, updateSkillStatsUI } from '../ui/hud.ts';
 
 export function resizeCanvases() {
   if (app.activeTab === 'skills') resizeStick(); else resizeShotPitch();
@@ -82,7 +81,7 @@ export function startChallenge() {
 }
 
 export function pickRandomSkillChallenge() {
-  selectSkill(SKILLS[Math.floor(Math.random() * SKILLS.length)].id);
+  const pool = shownSkills(); selectSkill(pool[Math.floor(Math.random() * pool.length)].id);
   applyRandomOrientation();
 }
 

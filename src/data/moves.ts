@@ -1,3 +1,6 @@
+import { START, type Key, type Move, type Touch } from './build.ts';
+import { MORE } from './moreMoves.ts';
+export { START };
 // Choreography data. Skill frame, metres: f = forward, r = player's right, h = height above ground.
 // Angles in degrees, clockwise seen from above. Written for dirSign +1; the engine mirrors it for -1.
 //   hips: [t, f, r, h, yaw, lean forward, lean right]
@@ -7,15 +10,13 @@
 //   open: how far the arms spread for balance (default 1)
 //   touch: { foot, t:[from,to], o:[[f,r,h] ...] } ankle position relative to the ball centre while in contact
 const SOLE = 0.215; // ankle height over ball centre when the sole is on top
-export const START = { L: [0.02, -0.14, 0, -8, 0], R: [-0.06, 0.15, 0, 12, 0], hips: [0, 0, 0.93, 0, 10, 0], ball: [0.44, 0.07] };
 const S = START;
 
-export type MoveId = 'ball_roll' | 'croqueta' | 'stepover' | 'heel_to_heel' | 'roulette' | 'mcgeady' | 'elastico';
-export type Key = number[];
-export interface Touch { foot: 'L' | 'R'; t: [number, number]; o: number[][] }
-export interface Move { dur: number; exit: number; hips: Key[]; L: Key[]; R: Key[]; ball: Key[]; touch: Touch[]; lift?: Key[]; open?: number }
+export type MoveId = keyof typeof BASE | 'flair_roulette' | keyof typeof MORE;
+export type { Key, Move, Touch };
 
-export const MOVES: Record<MoveId, Move> = {
+const def = <K extends string>(m: Record<K, Move>) => m;
+const BASE = def({
   ball_roll: {
     dur: .95, exit: 0, open: 1.8,
     hips: [[0, ...S.hips], [.16, .05, 0, .88, 0, 14, -7], [.36, .14, .3, .83, 12, 18, 16], [.55, .28, .62, .84, 8, 20, 10], [.75, .55, .82, .89, 0, 19, -3], [.95, .86, .88, .93, 0, 16, 0]],
@@ -79,4 +80,11 @@ export const MOVES: Record<MoveId, Move> = {
     touch: [{ foot: 'R', t: [.17, .47], o: [[-.12, -.135, .02], [-.1, -.15, .02], [-.07, -.165, .02], [-.06, -.17, .03], [-.09, -.13, .14], [-.1, -.01, .225], [-.02, .14, .12], [.05, .17, .03]] }], // outside of the boot, over the top, inside
     lift: [[0, 0], [.12, .1], [.3, 1], [.46, 1], [.72, .1], [1.0, 0]],
   },
+});
+
+export const MOVES: Record<MoveId, Move> = {
+  ...BASE,
+  // the roulette with the ball popped off the ground on the way out
+  flair_roulette: { ...BASE.roulette, open: 2.6, ball: [[0, ...S.ball, 0], [.14, .44, .07, 0], [.32, .36, .0, 0], [.48, .46, -.04, 0], [.69, 1.02, -.42, .04], [.88, 1.62, -.53, .32], [1.1, 2.15, -.6, 0]] },
+  ...MORE,
 };

@@ -89,7 +89,7 @@
             <!-- Título escritorio -->
             <div class="hidden lg:block min-w-0">
               <div class="flex items-center gap-2">
-                <h2 id="active-skill-name" class="text-lg font-extrabold text-white truncate">Ball Roll</h2>
+                <h2 id="active-skill-name" class="text-lg font-extrabold text-white leading-tight">Ball Roll</h2>
                 <span id="active-skill-stars" class="text-xs font-bold px-2 py-0.5 rounded-full bg-[#f59e0b]/15 text-[#f59e0b] border border-[#f59e0b]/30">★★</span>
                 <span id="active-skill-combo" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#06b6d4]/15 text-[#06b6d4] border border-[#06b6d4]/30">RS 90°</span>
               </div>
@@ -172,19 +172,20 @@
 
           <!-- Controles Táctiles: L1 + Stick RS -->
           <div class="flex items-center justify-center gap-3 w-full sm:w-auto">
-            <!-- Botón L1 para La Croqueta -->
-            <div class="flex flex-col items-center gap-1.5">
-              <button id="btn-skill-l1" class="touch-lock w-14 h-16 sm:w-16 sm:h-20 rounded-2xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center gap-0.5 transition active:scale-95">
-                <span>L1</span>
-                <span class="text-[9px] font-semibold text-slate-400">LB / Q</span>
-              </button>
-              <span class="text-[9px] text-slate-400 font-semibold text-center leading-tight">Tocar o<br>mantener</span>
+            <!-- Solo se muestran los botones que usa el regate elegido -->
+            <div id="skill-buttons" class="flex flex-col items-center gap-1.5 w-14">
+              <button data-mod="l1" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>L1</span><span class="text-[9px] font-semibold text-slate-400">LB / Q</span></button>
+              <button data-mod="l2" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>L2</span><span class="text-[9px] font-semibold text-slate-400">LT / Z</span></button>
+              <button data-mod="r1" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>R1</span><span class="text-[9px] font-semibold text-slate-400">RB / E</span></button>
+              <button data-mod="r2" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>R2</span><span class="text-[9px] font-semibold text-slate-400">RT / C</span></button>
+              <button data-press="K" class="touch-lock w-14 h-14 rounded-xl border-2 border-[#06b6d4]/60 bg-[#182235] text-[#06b6d4] font-black text-xs flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>Amague</span><span class="text-[9px] font-semibold text-slate-400">Espacio</span></button>
+              <button data-press="P" class="touch-lock w-14 h-14 rounded-xl border-2 border-[#06b6d4]/60 bg-[#182235] text-[#06b6d4] font-black text-xs flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>R3</span><span class="text-[9px] font-semibold text-slate-400">R</span></button>
             </div>
 
             <!-- Stick Virtual RS -->
             <div class="flex flex-col items-center">
               <div class="flex items-center justify-between w-[195px] sm:w-[210px] mb-1 px-1">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Stick Derecho (RS)</span>
+                <span id="stick-name" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Stick Derecho (RS)</span>
                 <span id="skill-input-badge" class="text-[9px] font-bold text-[#06b6d4] bg-[#06b6d4]/10 px-1.5 py-0.5 rounded-full">Táctil / Mouse</span>
               </div>
               <div id="stick-container" class="touch-lock relative w-[195px] h-[195px] sm:w-[210px] sm:h-[210px] rounded-full bg-[#0b101b] border-2 border-slate-800 shadow-inner flex items-center justify-center cursor-grab active:cursor-grabbing">
@@ -220,17 +221,20 @@
         </div>
       </section>
 
-      <!-- Columna Derecha: Catálogo de 7 Regates -->
+      <!-- Columna Derecha: Catálogo de Regates -->
       <aside class="lg:col-span-5 flex flex-col gap-3">
         <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3.5">
           <div class="flex items-center justify-between mb-2.5">
             <div>
               <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Catálogo de Regates</h3>
-              <p class="text-[11px] text-slate-400">7 movimientos esenciales (2★ a 5★)</p>
+              <p class="text-[11px] text-slate-400">Los regates de FC 27, de 1★ a 5★</p>
             </div>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">7 Skills</span>
+            <span id="skill-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300"></span>
           </div>
-          <div id="skill-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2"></div>
+          <div id="star-filter" class="flex flex-wrap gap-1.5 mb-2.5" role="group" aria-label="Filtrar por estrellas">
+            <button data-stars="0">Todos</button><button data-stars="1">1★</button><button data-stars="2">2★</button><button data-stars="3">3★</button><button data-stars="4">4★</button><button data-stars="5">5★</button>
+          </div>
+          <div id="skill-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 max-h-[70vh] overflow-y-auto pr-1"></div>
         </div>
       </aside>
     </div>

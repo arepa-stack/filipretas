@@ -1,5 +1,8 @@
-import type { Skill } from '../data/skills.ts';
+import type { Skill, Token } from '../data/skills.ts';
 import { el } from '../dom.ts';
+
+// Where a step of a combination points, relative to the player: [from, to] in radians, or null for a button
+const AIM: Record<Token, [number, number] | null> = { F: [0, 0], B: [Math.PI, Math.PI], S: [Math.PI / 2, Math.PI / 2], O: [-Math.PI / 2, -Math.PI / 2], hS: [Math.PI / 2, Math.PI / 2], hB: [Math.PI, Math.PI], aFS: [0, Math.PI / 2], aSF: [Math.PI / 2, 0], lF: [0, 0], lB: [Math.PI, Math.PI], lS: [Math.PI / 2, Math.PI / 2], 'l*': [-Math.PI / 4, -Math.PI / 4], K: null, P: null };
 import { gesture, skillState, view } from '../state.ts';
 import { getActiveSkill } from '../systems/gestures.ts';
 
@@ -71,7 +74,10 @@ export function drawStick(now: number) {
 
   ctx.fillStyle = '#f8fafc'; ctx.font = `800 ${11 * dpr}px Inter, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('RS', knobX, knobY + 0.5 * dpr);
+  const token = getActiveSkill().seq[gesture.step], left = token?.[0] === 'l';
+  ctx.fillText(left ? 'LS' : 'RS', knobX, knobY + 0.5 * dpr);
+  const name = left ? 'Stick Izquierdo (LS)' : 'Stick Derecho (RS)'; if (el('stick-name').textContent !== name) el('stick-name').textContent = name;
+  document.querySelectorAll<HTMLElement>('#skill-buttons [data-press]').forEach(b => b.classList.toggle('glow-green', b.dataset.press === token));
 }
 
 export function drawGhostGuide(ctx: CanvasRenderingContext2D, R: number, dpr: number, now: number) {
@@ -83,7 +89,16 @@ export function drawGhostGuide(ctx: CanvasRenderingContext2D, R: number, dpr: nu
   ctx.fillStyle = `rgba(6, 182, 212, ${0.7 + pulse * 0.3})`;
   ctx.lineWidth = 3 * dpr; ctx.setLineDash([6 * dpr, 5 * dpr]); ctx.lineCap = 'round';
 
-  if (skill.type === 'hold_side') {
+  if (skill.type === 'seq') {
+    skill.seq.forEach((token, i) => {
+      const aim = AIM[token]; if (!aim) return;
+      const [a, b] = aim, done = i < gesture.step, current = i === gesture.step, r = rG * (1 - .16 * skill.seq.slice(0, i).filter(t => AIM[t] && AIM[t]![1] === b).length);
+      ctx.globalAlpha = current ? 1 : .55; ctx.strokeStyle = ctx.fillStyle = done ? '#10b981' : token[0] === 'l' ? '#f59e0b' : '#06b6d4';
+      ctx.setLineDash([6 * dpr, 5 * dpr]); ctx.beginPath(); if (a === b) { ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } else ctx.arc(0, 0, r, a, b, b < a); ctx.stroke();
+      ctx.setLineDash([]); ctx.beginPath(); ctx.arc(Math.cos(b) * r, Math.sin(b) * r, 9 * dpr, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(Math.cos(b) * r, Math.sin(b) * r); ctx.rotate(-skillState.facingAngle); ctx.fillStyle = '#0b101b'; ctx.font = `800 ${11 * dpr}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), 0, 0); ctx.restore();
+    });
+  } else if (skill.type === 'hold_side') {
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, rG); ctx.moveTo(0, 0); ctx.lineTo(0, -rG); ctx.stroke();
     ctx.setLineDash([]);
     ctx.beginPath(); ctx.arc(0, rG, 4.5 * dpr, 0, Math.PI * 2); ctx.arc(0, -rG, 4.5 * dpr, 0, Math.PI * 2); ctx.fill();
@@ -109,7 +124,10 @@ export function getDemoStickVector(skill: Skill, now: number) {
   const t = Math.min(1, (now - skillState.demoStartTime) * view.speed / skill.demoDuration);
   if (t >= 1) { skillState.demoActive = false; return { x: 0, y: 0 }; }
   let localA = 0, mag = 0.9;
-  if (skill.type === 'hold_side') { localA = Math.PI / 2; mag = t < 0.85 ? 0.92 : 0; }
+  if (skill.type === 'seq') {
+    const n = skill.seq.length, i = Math.min(n - 1, Math.floor(t * n)), u = t * n - i, aim = AIM[skill.seq[i]];
+    if (!aim) mag = 0; else { localA = aim[0] + (aim[1] - aim[0]) * u; mag = aim[0] !== aim[1] || skill.seq[i][0] === 'h' ? .92 : Math.sin(u * Math.PI); }
+  } else if (skill.type === 'hold_side') { localA = Math.PI / 2; mag = t < 0.85 ? 0.92 : 0; }
   else if (skill.type === 'quarter_front') { localA = t * (Math.PI / 2); }
   else if (skill.type === 'flick_fb') {
     if (t < 0.35) { localA = 0; mag = Math.sin((t / 0.35) * Math.PI); }

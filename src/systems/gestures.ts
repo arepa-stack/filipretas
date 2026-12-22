@@ -1,5 +1,5 @@
 import { playSound } from '../audio/soundEngine.ts';
-import { SKILLS, type Skill } from '../data/skills.ts';
+import { SKILLS, type Skill, type SkillMod, type Token } from '../data/skills.ts';
 import { app, gesture, skillState, view, type Sector, type StickPoint } from '../state.ts';
 import { applyRandomOrientation, setMsg, showBanner, updateSkillStatsUI } from '../ui/hud.ts';
 import { pickRandomSkillChallenge } from './challenge.ts';
@@ -8,8 +8,8 @@ export function getActiveSkill() {
   return SKILLS.find(s => s.id === skillState.selectedId) || SKILLS[0];
 }
 
-export function isSkillL1Active() {
-  return skillState.l1Toggled || skillState.l1Held;
+export function isModActive(m: SkillMod) {
+  return skillState.modsToggle[m] || skillState.modsHeld[m];
 }
 
 // Utilidades angulares
@@ -33,6 +33,60 @@ export function resetGestureTracker() {
   gesture.holdStart = 0;
   gesture.holdSector = null;
   gesture.flickStage = null;
+  gesture.step = 0; gesture.sign = 0; gesture.matched = false;
+}
+
+// Combinaciones: flicks, arcos, stick izquierdo y botones, en orden
+function processSequence(skill: Skill, x: number, y: number, now: number, pressed: { K: boolean; P: boolean }) {
+  const r = Math.hypot(x, y), engaged = r > .45, touch = skillState.stick.source === 'touch';
+  if (gesture.release) { if (r < .28) gesture.release = false; else return; }
+  if (gesture.step && now - gesture.stepAt > 900) { triggerSkillFail('Muy lento entre un paso y el siguiente.', now); resetGestureTracker(); gesture.release = engaged; return; }
+
+  const token = skill.seq[gesture.step], rel = normalizeAngle(Math.atan2(y, x) - skillState.facingAngle), sector = getRelativeSector(rel);
+  const next = (sign: -1 | 0 | 1) => {
+    if (!gesture.sign) gesture.sign = sign;
+    const after: Token | undefined = skill.seq[gesture.step + 1];
+    gesture.step++; gesture.stepAt = now; gesture.points = []; gesture.holdSector = null; gesture.matched = engaged;
+    if (!after) { gesture.release = engaged; triggerSkillSuccess(skill, gesture.sign || 1, now); return; }
+    // the same direction again, or the touch stick standing in for the left one, needs the stick back in the centre first
+    gesture.release = engaged && (after === token || after[0] === 'l');
+  };
+  const side = (s: Sector) => (s === 'R' ? 1 : s === 'L' ? -1 : 0);
+
+  if (token === 'K' || token === 'P') {
+    if (pressed[token]) next(0);
+    else if (r < .28 && gesture.matched) gesture.matched = false;
+    return;
+  }
+  if (token[0] === 'l') { // the on-screen stick doubles as the left one
+    let lx = skillState.left.x, ly = skillState.left.y; if (Math.hypot(lx, ly) < .45 && touch) { lx = x; ly = y; }
+    if (Math.hypot(lx, ly) < .45) return;
+    const a = normalizeAngle(Math.atan2(ly, lx) - skillState.facingAngle), s = getRelativeSector(a);
+    if (token === 'l*' || (token === 'lS' && side(s)) || (token === 'lF' && s === 'F') || (token === 'lB' && s === 'B')) next(Math.abs(Math.sin(a)) > .2 ? (a > 0 ? 1 : -1) : 0);
+    return;
+  }
+  if (!engaged) {
+    if (r < .28) {
+      if (gesture.points.length && !gesture.matched) { triggerSkillFail(gesture.step ? 'Ese paso no era: revisa la dirección del stick.' : 'Dirección incorrecta respecto a donde mira el jugador.', now); resetGestureTracker(); }
+      gesture.points = []; gesture.matched = false; gesture.holdSector = null;
+    }
+    return;
+  }
+  gesture.points.push({ x, y, r, rel, sector, t: now });
+  if (gesture.holdSector !== sector) { gesture.holdSector = sector; gesture.holdStart = now; }
+  const held = now - gesture.holdStart, first = gesture.points[0].sector;
+  if (token === 'F' || token === 'B') { if (sector === token) next(0); }
+  else if (token === 'S') { if (side(sector)) next(side(sector) as 1 | -1); }
+  else if (token === 'O') { if (side(sector) === -gesture.sign) next(0); }
+  else if (token === 'hS') { if (side(sector) && held >= 165) next(side(sector) as 1 | -1); }
+  else if (token === 'hB') { if (sector === 'B' && held >= 165) next(0); }
+  else {
+    let turned = 0; for (let i = 1; i < gesture.points.length; i++) turned += normalizeAngle(gesture.points[i].rel - gesture.points[i - 1].rel);
+    if (Math.abs(deg(turned)) >= 55) {
+      if (token === 'aFS' && first === 'F' && side(sector)) next(side(sector) as 1 | -1);
+      if (token === 'aSF' && side(first) && sector === 'F') next(side(first) as 1 | -1);
+    }
+  }
 }
 
 export function processStickSample(x: number, y: number, now: number) {
@@ -45,11 +99,13 @@ export function processStickSample(x: number, y: number, now: number) {
     if (gesture.trail.length > 48) gesture.trail.shift();
   }
   gesture.trail = gesture.trail.filter(p => now - p.t < 650);
+  const pressed = { ...skillState.pressed }; skillState.pressed.K = skillState.pressed.P = false;
 
   if (now < gesture.cooldownUntil || skillState.demoActive) return;
   if (app.mode === 'challenge' && !app.challengeActive) return;
 
   const skill = getActiveSkill();
+  if (skill.type === 'seq') { processSequence(skill, x, y, now, pressed); return; }
   const worldAngle = Math.atan2(y, x);
   const rel = normalizeAngle(worldAngle - skillState.facingAngle);
   const sector = getRelativeSector(rel);
@@ -71,11 +127,6 @@ export function processStickSample(x: number, y: number, now: number) {
           gesture.holdSector = sector;
           gesture.holdStart = now;
         } else if (now - gesture.holdStart >= 165) {
-          if (skill.requireL1 && !isSkillL1Active()) {
-            triggerSkillFail('Te faltó activar L1 (LB / Q) para La Croqueta.', now);
-            resetGestureTracker();
-            return;
-          }
           triggerSkillSuccess(skill, sector === 'L' ? -1 : 1, now);
           return;
         }
@@ -192,6 +243,12 @@ export function evaluateArcSkill(skill: Skill, pts: StickPoint[], now: number, i
 }
 
 export function triggerSkillSuccess(skill: Skill, dirSign: 1 | -1, now: number) {
+  const missing = skill.mods.filter(m => !isModActive(m));
+  if (missing.length) {
+    triggerSkillFail(`Te faltó mantener ${missing.map(m => m.toUpperCase()).join(' + ')}.`, now);
+    resetGestureTracker();
+    return;
+  }
   resetGestureTracker();
   gesture.cooldownUntil = now + 520;
   gesture.trailColor = '#10b981';

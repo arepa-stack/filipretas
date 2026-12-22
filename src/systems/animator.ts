@@ -78,7 +78,7 @@ export function overreach(id: MoveId, run?: Moving) {
 const RUN: Partial<Record<MoveId, Moving>> = {};
 /** The fastest running version of a skill that the legs can still reach. */
 export function onTheRun(id: MoveId): Moving {
-  if (!RUN[id]) { let v = 2.6; const limit = Math.max(.03, overreach(id) + .01); while (v > .2 && overreach(id, moving(id, v)) > limit) v -= .1; RUN[id] = moving(id, v); }
+  if (!RUN[id]) { let v = Math.abs(MOVES[id].exit) > 70 ? 1.3 : 2.6; const limit = Math.max(.03, overreach(id) + .01); while (v > .2 && overreach(id, moving(id, v)) > limit) v -= .1; RUN[id] = moving(id, v); }
   return RUN[id]!;
 }
 
@@ -229,6 +229,8 @@ export class Animator {
       if (this.running) {
         this.v += clamp((this.t < .5 ? VMAX : JOG) - this.v, -2 * dt, 3 * dt);
         const turn = this.face - this.th; this.th += clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -.6, .6) * 3 * dt; // curve back to the chosen direction
+      } else if (Math.cos(this.face - this.th) < .6) { // a turn: run round to the chosen side before stopping
+        this.v += clamp(2.6 - this.v, -4 * dt, 3 * dt); const turn = this.face - this.th; this.th += clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -.8, .8) * 4 * dt;
       } else this.v = this.t < .55 ? Math.min(VMAX, this.v + 3 * dt) : this.v - 6.5 * dt;
       if (this.v <= 1.1) { this.th = this.face; this.enter('idle', .5); }
       else { this.x += Math.sin(this.th) * this.v * dt; this.z += Math.cos(this.th) * this.v * dt; this.mocap.dribble += dt * 30 * this.v / CLIPS.dribble.speed; }

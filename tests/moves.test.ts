@@ -1,6 +1,7 @@
 // pnpm test — every move must stay inside leg reach, start/land on the ground, and really touch the ball.
 import assert from 'node:assert';
 import { MOVES, type MoveId } from '../src/data/moves.ts';
+import { SKILLS } from '../src/data/skills.ts';
 import { movePose, Animator, ANKLE, bootOverlap, onTheRun, overreach } from '../src/systems/animator.ts';
 const LEG = .898, D = Math.PI / 180; let bad = 0;
 for (const id of Object.keys(MOVES) as MoveId[]) {
@@ -35,4 +36,5 @@ for (const id of Object.keys(MOVES) as MoveId[]) for (const s of [1, -1] as cons
   assert(started >= 0 && started <= 43, `${id} starts late`); assert.equal(String(a.state), 'run'); assert(worst < .16 && deep < .015, `${id} on the run: step ${worst}, overlap ${deep}`);
   assert(overreach(id, onTheRun(id)) < .04 + overreach(id), `${id} on the run overreaches`);
 }
+assert.deepEqual(SKILLS.map(s => s.id).sort(), Object.keys(MOVES).sort(), 'every move is in the catalogue once');
 assert.equal(bad, 0, 'overreach'); console.log('ok');

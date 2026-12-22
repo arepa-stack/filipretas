@@ -13,7 +13,9 @@ pnpm build     # typecheck + dist/
 
 ## Estructura
 
-- `src/data/moves.ts`: coreografía de cada regate (cadera, pies, balón y toques por fotograma clave). Un regate nuevo empieza aquí y en `skills.ts`.
+- `src/data/moves.ts`: coreografía de los regates originales por fotograma clave (cadera, pies, balón y toques).
+- `src/data/moreMoves.ts`: los demás, descritos por apoyos y contactos; `src/data/build.ts` calcula la cadera y los pies. Un regate nuevo empieza aquí y en `skills.ts` (nombre y control).
+- Teclado en regates: Q/Z/E/C = L1/L2/R1/R2, WASD = stick izquierdo, Espacio = amague (○/□ + ✕), R = R3.
 - `src/systems/animator.ts`: interpola la coreografía y enlaza espera, regate y carrera.
 - `src/systems/gestures.ts`: reconoce los gestos del stick derecho.
 - `src/render/player.ts`: jugador (uniforme generado + IK de piernas y brazos).
