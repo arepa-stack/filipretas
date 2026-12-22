@@ -19,4 +19,15 @@ pnpm build     # typecheck + dist/
 - `src/render/player.ts`: jugador (uniforme generado + IK de piernas y brazos).
 - `src/render/pitch3d.ts`: estadio, balón, cámara y luces.
 
-`public/models/player.glb` es un avatar de Ready Player Me tomado de los ejemplos de three.js. Revisar su licencia antes de un uso comercial.
+## Avatar
+
+`public/models/player.glb` se genera con Blender 4.5 y la extensión MPFB (MakeHuman), con esqueleto Mixamo. Scripts en `tools/avatar`, en orden:
+
+```bash
+blender -b -P 1_body.py -- A elvs_crude_t-shirt_male elvs_male_swim_shorts1 punkduck_running_shoes_01 short02 young_caucasian_male
+blender -b A.blend -P 2_jersey_cloth.py       # camiseta con simulación de tela
+blender -b drape.blend -P 3_finish_export.py  # pesos, materiales y footballer.glb
+```
+
+Requieren los packs de MakeHuman `makehuman_system_assets`, `shirts01`, `underwear04` (CC0), `pants03` y `shoes02` (CC-BY).
+Créditos CC-BY: short de Elvaerwyn y zapatillas de punkduck, modificados.
