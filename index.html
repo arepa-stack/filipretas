@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <title>FC 27 Skill &amp; Shot Trainer</title>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0b101b] text-slate-100">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="w-full bg-[#111827]/95 border-b border-slate-800/90 px-3 py-2 sm:px-5 sm:py-2.5 flex items-center justify-between gap-2 sticky top-0 z-30 backdrop-blur-md">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-gradient-to-br from-[#10b981] to-[#06b6d4] flex items-center justify-center text-[#0b101b] font-black text-sm sm:text-base shadow-lg shrink-0">
+        FC
+      </div>
+      <div class="leading-tight truncate">
+        <h1 class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">
+          FC 27 <span class="text-[#10b981]">Skill &amp; Shot</span>
+        </h1>
+        <p class="text-[10px] sm:text-xs text-slate-400 hidden sm:block">Entrenador Esports • Táctil / PC / Mando PS &amp; Xbox</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Indicador Gamepad -->
+      <div id="gamepad-badge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10b981]/15 border border-[#10b981]/40 text-[#10b981] text-[11px] font-bold">
+        <span class="w-2 h-2 rounded-full bg-[#10b981] animate-pulse"></span>
+        <span class="hidden sm:inline">Mando OK</span>
+        <span class="sm:hidden">Pad</span>
+      </div>
+
+      <!-- Selector Modo Práctica / Desafío 60s -->
+      <div class="flex bg-[#0b101b] p-0.5 rounded-lg border border-slate-800">
+        <button id="btn-mode-practice" class="px-2.5 py-1 rounded-md text-xs font-bold transition-all bg-[#10b981] text-[#0b101b]">
+          Práctica
+        </button>
+        <button id="btn-mode-challenge" class="px-2.5 py-1 rounded-md text-xs font-bold transition-all text-slate-400 hover:text-white">
+          Desafío 60s
+        </button>
+      </div>
+
+      <!-- Botón Silenciar -->
+      <button id="btn-mute" title="Silenciar / Activar sonido" class="p-1.5 sm:p-2 rounded-lg bg-[#182235] border border-slate-700/80 text-slate-300 hover:text-white transition">
+        <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+        </svg>
+        <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 2 PESTAÑAS PRINCIPALES ==================== -->
+  <nav class="w-full max-w-6xl mx-auto px-2 sm:px-4 pt-2.5">
+    <div class="grid grid-cols-2 gap-2 bg-[#111827] p-1.5 rounded-2xl border border-slate-800/90">
+      <button id="tab-skills" class="py-2 sm:py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition-all bg-gradient-to-r from-[#10b981] to-[#06b6d4] text-[#0b101b] shadow-md">
+        <span>⚽</span> REGATES (SKILLS)
+      </button>
+      <button id="tab-shoots" class="py-2 sm:py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition-all text-slate-400 hover:text-white hover:bg-[#182235]">
+        <span>🎯</span> DISPAROS (SHOOTS)
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== CONTENEDOR PRINCIPAL ==================== -->
+  <main class="flex-1 w-full max-w-6xl mx-auto p-2 sm:p-4">
+
+    <!-- ============================================================ -->
+    <!-- PESTAÑA 1: REGATES (SKILLS)                                  -->
+    <!-- ============================================================ -->
+    <div id="view-skills" class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+
+      <!-- Columna Principal: Cancha + Stick RS + L1 -->
+      <section class="lg:col-span-7 flex flex-col gap-2.5 sm:gap-3">
+
+        <!-- Barra de Regate Activo + Estadísticas -->
+        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-2.5 sm:p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <!-- Desplegable rápido móvil -->
+            <div class="lg:hidden flex-1 min-w-0">
+              <div class="flex items-center justify-between">
+                <label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Regate activo</label>
+                <span id="mobile-skill-combo" class="text-[10px] font-bold text-[#06b6d4]">RS 90°</span>
+              </div>
+              <select id="mobile-skill-select" class="w-full mt-0.5 bg-[#182235] border border-slate-700 text-white text-sm font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#06b6d4]"></select>
+            </div>
+            <!-- Título escritorio -->
+            <div class="hidden lg:block min-w-0">
+              <div class="flex items-center gap-2">
+                <h2 id="active-skill-name" class="text-lg font-extrabold text-white truncate">Ball Roll</h2>
+                <span id="active-skill-stars" class="text-xs font-bold px-2 py-0.5 rounded-full bg-[#f59e0b]/15 text-[#f59e0b] border border-[#f59e0b]/30">★★</span>
+                <span id="active-skill-combo" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#06b6d4]/15 text-[#06b6d4] border border-[#06b6d4]/30">RS 90°</span>
+              </div>
+              <p id="active-skill-desc" class="text-xs text-slate-400 mt-0.5">Mantén el stick derecho hacia un lado relativo.</p>
+            </div>
+          </div>
+
+          <!-- Métricas Skills -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div id="skills-stats-practice" class="flex items-center gap-1.5">
+              <div class="bg-[#0b101b] border border-slate-800 rounded-xl px-2.5 py-1 text-center">
+                <div class="text-[9px] uppercase text-slate-400 font-bold">Racha</div>
+                <div id="skill-stat-streak" class="text-sm font-black text-[#10b981]">0</div>
+              </div>
+              <div class="bg-[#0b101b] border border-slate-800 rounded-xl px-2.5 py-1 text-center">
+                <div class="text-[9px] uppercase text-slate-400 font-bold">Aciertos</div>
+                <div id="skill-stat-hits" class="text-sm font-black text-white">0</div>
+              </div>
+              <div class="bg-[#0b101b] border border-slate-800 rounded-xl px-2.5 py-1 text-center">
+                <div class="text-[9px] uppercase text-slate-400 font-bold">Precisión</div>
+                <div id="skill-stat-acc" class="text-sm font-black text-[#06b6d4]">0%</div>
+              </div>
+            </div>
+            <div id="skills-stats-challenge" class="hidden items-center gap-1.5">
+              <div class="bg-[#0b101b] border border-[#f59e0b]/40 rounded-xl px-2.5 py-1 text-center">
+                <div class="text-[9px] uppercase text-[#f59e0b] font-bold">Tiempo</div>
+                <div id="skill-challenge-timer" class="text-sm font-black text-[#f59e0b]">60s</div>
+              </div>
+              <div class="bg-[#0b101b] border border-[#10b981]/40 rounded-xl px-2.5 py-1 text-center">
+                <div class="text-[9px] uppercase text-[#10b981] font-bold">Puntos</div>
+                <div id="skill-challenge-score" class="text-sm font-black text-[#10b981]">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cancha 2D de Regates -->
+        <div class="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-[#0d1f14] shadow-xl">
+          <div id="pitch-container" class="w-full h-[270px] sm:h-[380px] lg:h-[400px] relative">
+            <div id="pitch-status" class="absolute inset-0 flex items-center justify-center text-sm font-semibold text-slate-300">Cargando estadio 3D...</div>
+
+            <div id="skill-feedback-banner" class="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide shadow-lg opacity-0 transition-opacity duration-200 whitespace-nowrap z-10">
+              ¡PERFECTO!
+            </div>
+
+            <!-- Overlay Desafío Skills -->
+            <div id="skill-challenge-overlay" class="hidden absolute inset-0 bg-[#0b101b]/88 backdrop-blur-sm flex-col items-center justify-center p-4 text-center z-20">
+              <div id="skill-overlay-title" class="text-xl sm:text-2xl font-black text-white mb-1">Desafío de Regates 60s</div>
+              <p id="skill-overlay-sub" class="text-xs sm:text-sm text-slate-300 max-w-xs mb-4">Completa regates y orientaciones aleatorias contrarreloj.</p>
+              <button id="btn-start-skill-challenge" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#10b981] to-[#06b6d4] text-[#0b101b] font-black text-sm shadow-lg hover:brightness-110 active:scale-95 transition">
+                ¡Empezar Desafío!
+              </button>
+            </div>
+
+            <div class="pointer-events-none absolute bottom-2 left-2.5 bg-[#0b101b]/75 backdrop-blur-sm border border-slate-700/70 px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <span>Mirando:</span>
+              <span id="facing-label" class="text-[#06b6d4]">Derecha →</span>
+            </div>
+
+            <div id="speed-buttons" class="absolute top-2 right-2 flex gap-1 bg-[#0b101b]/75 border border-slate-700/70 p-1 rounded-lg z-10" role="group" aria-label="Velocidad de la animación">
+              <button data-speed="1" class="px-2 py-1 rounded text-[11px] font-bold bg-[#06b6d4] text-[#0b101b]">1x</button>
+              <button data-speed="0.5" class="px-2 py-1 rounded text-[11px] font-bold text-slate-300">0.5x</button>
+              <button data-speed="0.25" class="px-2 py-1 rounded text-[11px] font-bold text-slate-300">0.25x</button>
+            </div>
+            <div class="pointer-events-none absolute top-2 left-2 px-2 py-1 rounded-lg bg-[#0b101b]/75 text-[10px] font-semibold text-slate-300 hidden sm:block">Arrastra: girar · Rueda: zoom · Doble clic: cámara TV</div>
+
+            <button id="btn-skill-demo" class="absolute bottom-2 right-2.5 bg-[#182235]/90 hover:bg-[#1f2c42] border border-[#06b6d4]/50 text-[#06b6d4] px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1 shadow-md active:scale-95 transition z-10">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              Ver Demo
+            </button>
+          </div>
+        </div>
+
+        <!-- Zona de Control Skills: Botón L1 + Stick RS + Orientación -->
+        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+
+          <!-- Controles Táctiles: L1 + Stick RS -->
+          <div class="flex items-center justify-center gap-3 w-full sm:w-auto">
+            <!-- Botón L1 para La Croqueta -->
+            <div class="flex flex-col items-center gap-1.5">
+              <button id="btn-skill-l1" class="touch-lock w-14 h-16 sm:w-16 sm:h-20 rounded-2xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center gap-0.5 transition active:scale-95">
+                <span>L1</span>
+                <span class="text-[9px] font-semibold text-slate-400">LB / Q</span>
+              </button>
+              <span class="text-[9px] text-slate-400 font-semibold text-center leading-tight">Tocar o<br>mantener</span>
+            </div>
+
+            <!-- Stick Virtual RS -->
+            <div class="flex flex-col items-center">
+              <div class="flex items-center justify-between w-[195px] sm:w-[210px] mb-1 px-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Stick Derecho (RS)</span>
+                <span id="skill-input-badge" class="text-[9px] font-bold text-[#06b6d4] bg-[#06b6d4]/10 px-1.5 py-0.5 rounded-full">Táctil / Mouse</span>
+              </div>
+              <div id="stick-container" class="touch-lock relative w-[195px] h-[195px] sm:w-[210px] sm:h-[210px] rounded-full bg-[#0b101b] border-2 border-slate-800 shadow-inner flex items-center justify-center cursor-grab active:cursor-grabbing">
+                <canvas id="stick-canvas" class="touch-lock block w-full h-full rounded-full"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel lateral: Orientación + Coaching -->
+          <div class="flex-1 w-full flex flex-col justify-between gap-2.5">
+            <div class="bg-[#0b101b] border border-slate-800/80 rounded-xl p-2.5">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Orientación Relativa</span>
+                <span class="text-[10px] text-[#10b981] font-semibold">EA FC</span>
+              </div>
+              <div class="grid grid-cols-5 gap-1.5" id="orientation-buttons">
+                <button data-dir="right" class="dir-btn py-1.5 rounded-lg text-sm font-bold border transition bg-[#06b6d4]/20 border-[#06b6d4] text-[#06b6d4]">→</button>
+                <button data-dir="up" class="dir-btn py-1.5 rounded-lg text-sm font-bold border transition bg-[#182235] border-slate-700 text-slate-300">↑</button>
+                <button data-dir="left" class="dir-btn py-1.5 rounded-lg text-sm font-bold border transition bg-[#182235] border-slate-700 text-slate-300">←</button>
+                <button data-dir="down" class="dir-btn py-1.5 rounded-lg text-sm font-bold border transition bg-[#182235] border-slate-700 text-slate-300">↓</button>
+                <button data-dir="random" class="dir-btn py-1.5 rounded-lg text-sm font-bold border transition bg-[#182235] border-slate-700 text-slate-300">🔀</button>
+              </div>
+            </div>
+
+            <div class="bg-[#0b101b] border border-slate-800/80 rounded-xl p-2.5 flex flex-col gap-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cómo ejecutarlo</span>
+              <p id="skill-instruction" class="text-xs text-slate-200 leading-relaxed font-medium"></p>
+              <div id="skill-telemetry-msg" class="text-[11px] font-semibold text-slate-400 bg-[#111827] border border-slate-800 rounded-lg px-2.5 py-1.5">
+                Sigue la guía cian en el stick con tu dedo, mouse o mando.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Columna Derecha: Catálogo de 7 Regates -->
+      <aside class="lg:col-span-5 flex flex-col gap-3">
+        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2.5">
+            <div>
+              <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Catálogo de Regates</h3>
+              <p class="text-[11px] text-slate-400">7 movimientos esenciales (2★ a 5★)</p>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">7 Skills</span>
+          </div>
+          <div id="skill-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- PESTAÑA 2: DISPAROS (SHOOTS)                                 -->
+    <!-- ============================================================ -->
+    <div id="view-shoots" class="hidden grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+
+      <!-- Columna Principal: Cancha Área Grande + Controles de Disparo -->
+      <section class="lg:col-span-7 flex flex-col gap-2.5 sm:gap-3">
+
+        <!-- Barra de Disparo Activo + Estadísticas -->
+        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-2.5 sm:p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <!-- Desplegable móvil -->
+            <div class="lg:hidden flex-1 min-w-0">
+              <div class="flex items-center justify-between">
+                <label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Tipo de disparo</label>
+                <span id="mobile-shot-combo" class="text-[10px] font-bold text-[#f59e0b]">R1 + ○</span>
+              </div>
+              <select id="mobile-shot-select" class="w-full mt-0.5 bg-[#182235] border border-slate-700 text-white text-sm font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#10b981]"></select>
+            </div>
+            <!-- Título escritorio -->
+            <div class="hidden lg:block min-w-0">
+              <div class="flex items-center gap-2">
+                <h2 id="active-shot-name" class="text-lg font-extrabold text-white truncate">Tiro Colocado (Finesse)</h2>
+                <span id="active-shot-combo" class="text-xs font-bold px-2 py-0.5 rounded-md bg-[#f59e0b]/15 text-[#f59e0b] border border-[#f59e0b]/30">R1 + ○ / RB + B</span>
+              </div>
+              <p id="active-shot-desc" class="text-xs text-slate-400 mt-0.5">Curva pronunciada hacia la escuadra lejana.</p>
+            </div>
+          </div>
+
+          <!-- Métricas Shoots -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div id="shoots-stats-practice" class="flex items-center gap-1.5">
+              <div class="bg-[#0b101b] border border-slate-800 rounded-xl px-2.5 py-1 text-center">
+                <div class="text-[9px] uppercase text-slate-400 font-bold">Racha</div>
+                <div id="shot-stat-streak" class="text-sm font-black text-[#10b981]">0</div>
+              </div>
+              <div class="bg-[#0b101b] border border-slate-800 rounded-xl px-2.5 py-1 text-center">
+                <div class="text-[9px] uppercase text-slate-400 font-bold">Goles</div>
+                <div id="shot-stat-goals" class="text-sm font-black text-white">0</div>
+              </div>
+              <div class="bg-[#0b101b] border border-slate-800 rounded-xl px-2.5 py-1 text-center">
+                <div class="text-[9px] uppercase text-slate-400 font-bold">Precisión</div>
+                <div id="shot-stat-acc" class="text-sm font-black text-[#06b6d4]">0%</div>
+              </div>
+            </div>
+            <div id="shoots-stats-challenge" class="hidden items-center gap-1.5">
+              <div class="bg-[#0b101b] border border-[#f59e0b]/40 rounded-xl px-2.5 py-1 text-center">
+                <div class="text-[9px] uppercase text-[#f59e0b] font-bold">Tiempo</div>
+                <div id="shot-challenge-timer" class="text-sm font-black text-[#f59e0b]">60s</div>
+              </div>
+              <div class="bg-[#0b101b] border border-[#10b981]/40 rounded-xl px-2.5 py-1 text-center">
+                <div class="text-[9px] uppercase text-[#10b981] font-bold">Goles</div>
+                <div id="shot-challenge-score" class="text-sm font-black text-[#10b981]">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cancha 2D de Disparos (Área grande + Portería + Portero) -->
+        <div class="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-[#0d1f14] shadow-xl">
+          <div id="shot-pitch-container" class="w-full h-[215px] sm:h-[270px] lg:h-[300px] relative">
+            <canvas id="shot-canvas" class="block w-full h-full"></canvas>
+
+            <!-- Banner Feedback Gol / Fallo -->
+            <div id="shot-feedback-banner" class="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide shadow-lg opacity-0 transition-opacity duration-200 whitespace-nowrap z-10">
+              ¡GOLAZO!
+            </div>
+
+            <!-- Overlay Desafío Shoots -->
+            <div id="shot-challenge-overlay" class="hidden absolute inset-0 bg-[#0b101b]/88 backdrop-blur-sm flex-col items-center justify-center p-4 text-center z-20">
+              <div id="shot-overlay-title" class="text-xl sm:text-2xl font-black text-white mb-1">Desafío de Goles 60s</div>
+              <p id="shot-overlay-sub" class="text-xs sm:text-sm text-slate-300 max-w-xs mb-4">Marca tantos goles como puedas con disparos aleatorios contrarreloj.</p>
+              <button id="btn-start-shot-challenge" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#10b981] to-[#f59e0b] text-[#0b101b] font-black text-sm shadow-lg hover:brightness-110 active:scale-95 transition">
+                ¡Empezar Desafío!
+              </button>
+            </div>
+
+            <!-- Botón Ver Demo Disparo -->
+            <button id="btn-shot-demo" class="absolute bottom-2 right-2.5 bg-[#182235]/90 hover:bg-[#1f2c42] border border-[#06b6d4]/50 text-[#06b6d4] px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1 shadow-md active:scale-95 transition z-10">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              Ver Demo
+            </button>
+          </div>
+        </div>
+
+        <!-- BARRAS DE POTENCIA Y TIMED FINISHING -->
+        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3 flex flex-col gap-2.5">
+          <!-- Barra de Potencia -->
+          <div>
+            <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+              <span class="text-slate-400 uppercase tracking-wider">Potencia de Disparo</span>
+              <span id="power-ideal-label" class="text-[#10b981]">Ideal: 45% - 75%</span>
+            </div>
+            <div class="relative w-full h-4 bg-[#0b101b] rounded-full overflow-hidden border border-slate-800">
+              <!-- Zona ideal sombreada en verde -->
+              <div id="power-ideal-zone" class="absolute top-0 bottom-0 bg-[#10b981]/25 border-x border-[#10b981]/60" style="left: 45%; width: 30%;"></div>
+              <!-- Relleno actual de potencia -->
+              <div id="power-fill" class="h-full bg-gradient-to-r from-[#10b981] via-[#f59e0b] to-rose-500 transition-none" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- Barra de Timed Finishing (visible en modo Timed Finishing) -->
+          <div id="timed-bar-wrapper" class="hidden">
+            <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+              <span class="text-[#f59e0b] uppercase tracking-wider">⚡ Timed Finishing (Pulsa ○ / Espacio en VERDE)</span>
+              <span id="timed-status-label" class="text-slate-400">Esperando carga...</span>
+            </div>
+            <div class="relative w-full h-5 bg-[#0b101b] rounded-full overflow-hidden border border-slate-700">
+              <!-- Zonas de color: Rojo -> Amarillo -> VERDE -> Amarillo -> Rojo -->
+              <div class="absolute inset-0 flex">
+                <div class="h-full bg-rose-500/40" style="width: 32%;"></div>
+                <div class="h-full bg-amber-400/50" style="width: 14%;"></div>
+                <div class="h-full bg-[#10b981]/85 border-x-2 border-white/70" style="width: 12%;"></div>
+                <div class="h-full bg-amber-400/50" style="width: 14%;"></div>
+                <div class="h-full bg-rose-500/40" style="width: 28%;"></div>
+              </div>
+              <!-- Cursor móvil -->
+              <div id="timed-cursor" class="absolute top-0 bottom-0 w-1.5 bg-white shadow-[0_0_10px_#fff] rounded-full" style="left: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- Puntería + Modificadores L1/L2/R1 + Botón Grande DISPARAR -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center pt-1">
+
+            <!-- Puntería + Modificadores (Izquierda) -->
+            <div class="sm:col-span-7 flex flex-col gap-2">
+              <!-- Puntería rápida -->
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold text-slate-400 uppercase w-14 shrink-0">Apuntar</span>
+                <div class="grid grid-cols-3 gap-1.5 flex-1">
+                  <button data-aim="-0.75" class="aim-btn py-1.5 rounded-lg text-xs font-bold border bg-[#182235] border-slate-700 text-slate-300 hover:text-white transition">↖ Izq</button>
+                  <button data-aim="0" class="aim-btn py-1.5 rounded-lg text-xs font-bold border bg-[#06b6d4]/20 border-[#06b6d4] text-[#06b6d4] transition">↑ Centro</button>
+                  <button data-aim="0.75" class="aim-btn py-1.5 rounded-lg text-xs font-bold border bg-[#182235] border-slate-700 text-slate-300 hover:text-white transition">Der ↗</button>
+                </div>
+              </div>
+
+              <!-- Modificadores L1 / L2 / R1 (Toggle táctil o mantener) -->
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold text-slate-400 uppercase w-14 shrink-0">Mods</span>
+                <div class="grid grid-cols-3 gap-1.5 flex-1">
+                  <button id="mod-l1" class="touch-lock py-2 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-xs flex flex-col items-center leading-tight transition active:scale-95">
+                    <span>L1</span>
+                    <span class="text-[9px] font-semibold opacity-70">LB / Q</span>
+                  </button>
+                  <button id="mod-l2" class="touch-lock py-2 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-xs flex flex-col items-center leading-tight transition active:scale-95">
+                    <span>L2</span>
+                    <span class="text-[9px] font-semibold opacity-70">LT / Z</span>
+                  </button>
+                  <button id="mod-r1" class="touch-lock py-2 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-xs flex flex-col items-center leading-tight transition active:scale-95">
+                    <span>R1</span>
+                    <span class="text-[9px] font-semibold opacity-70">RB / E</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Botón Grande DISPARAR (Derecha) -->
+            <div class="sm:col-span-5 flex flex-col">
+              <button id="btn-shoot" class="touch-lock shoot-btn w-full py-4 sm:py-5 rounded-2xl text-[#0b101b] font-black text-base sm:text-lg tracking-wide flex flex-col items-center justify-center leading-tight">
+                <span>DISPARAR</span>
+                <span class="text-[10px] font-extrabold opacity-80 mt-0.5">○ / B / ESPACIO</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Coaching en tiempo real -->
+          <div id="shot-telemetry-msg" class="text-[11px] font-semibold text-slate-300 bg-[#0b101b] border border-slate-800 rounded-xl px-3 py-2">
+            Activa los modificadores (toca para fijar o mantén) y mantén DISPARAR para cargar la potencia.
+          </div>
+        </div>
+      </section>
+
+      <!-- Columna Derecha: Catálogo de 6 Disparos -->
+      <aside class="lg:col-span-5 flex flex-col gap-3">
+        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2.5">
+            <div>
+              <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Modos de Disparo</h3>
+              <p class="text-[11px] text-slate-400">Domina cada definición frente al portero</p>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">6 Shoots</span>
+          </div>
+          <div id="shot-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2"></div>
+        </div>
+
+        <!-- Atajos PC / Mando -->
+        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3.5 text-xs text-slate-400 space-y-1">
+          <div class="font-bold text-slate-200 flex items-center gap-1.5">
+            <span class="text-[#06b6d4]">●</span> Controles Rápidos
+          </div>
+          <p><strong class="text-slate-200">Móvil:</strong> Toca L1/L2/R1 para dejarlos activos y mantén DISPARAR.</p>
+          <p><strong class="text-slate-200">PC:</strong> Q (L1), Z (L2), E (R1), A/D o Flechas (Apuntar), Espacio (Disparar).</p>
+          <p><strong class="text-slate-200">Mando PS/Xbox:</strong> L1/LB, L2/LT, R1/RB, Stick Izq (Apuntar), ○ / B (Disparar).</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

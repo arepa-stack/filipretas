@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-deep: #0b101b;
+  --bg-panel: #111827;
+  --bg-card: #182235;
+  --neon-green: #10b981;
+  --electric-cyan: #06b6d4;
+  --gold: #f59e0b;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-deep);
+  color: #f1f5f9;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-lock {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0b101b;
+}
+::-webkit-scrollbar-thumb {
+  background: #273449;
+  border-radius: 9999px;
+}
+
+.glow-green {
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.28);
+}
+.glow-cyan {
+  box-shadow: 0 0 18px rgba(6, 182, 212, 0.28);
+}
+.glow-gold {
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.28);
+}
+
+@keyframes popIn {
+  0% { transform: translate(-50%, 0) scale(0.85); opacity: 0; }
+  65% { transform: translate(-50%, 0) scale(1.05); opacity: 1; }
+  100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+.animate-pop {
+  animation: popIn 0.22s ease-out forwards;
+}
+
+/* Botón de disparo con sensación táctil */
+.shoot-btn {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+  transition: transform 0.08s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+.shoot-btn:active, .shoot-btn.pressing {
+  transform: scale(0.96);
+  filter: brightness(1.12);
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.5);
+}
+.shoot-btn.timed-ready {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.6);
+}

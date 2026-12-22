@@ -1,0 +1,24 @@
+// pnpm test — every move must stay inside leg reach, start/land on the ground, and really touch the ball.
+import assert from 'node:assert';
+import { MOVES, type MoveId } from '../src/data/moves.ts';
+import { movePose, Animator, ANKLE } from '../src/systems/animator.ts';
+const LEG = .898, D = Math.PI / 180; let bad = 0;
+for (const id of Object.keys(MOVES) as MoveId[]) {
+  const m = MOVES[id]; let over = 0, at = '', sink = 0;
+  for (let t = 0; t <= m.dur; t += 1 / 120) {
+    const p = movePose(id, t), [f, r, h, yaw] = p.hips;
+    for (const [k, s] of [['L', -1], ['R', 1]] as const) {
+      const hf = f - s * .095 * Math.sin(yaw * D), hr = r + s * .095 * Math.cos(yaw * D);
+      const d = Math.hypot(p[k][0] - hf, p[k][1] - hr, p[k][2] - h) - LEG;
+      if (d > over) { over = d; at = t.toFixed(2) + k; } sink = Math.max(sink, ANKLE - p[k][2]);
+    }
+  }
+  for (const c of m.touch) { const p = movePose(id, (c.t[0] + c.t[1]) / 2), q = p[c.foot], d = Math.hypot(q[0] - p.ball[0], q[1] - p.ball[1], q[2] - p.ball[2]); assert(d > .1 && d < .26, `${id} ${c.foot} misses the ball: ${d}`); }
+  console.log(id.padEnd(13), 'overreach', (over * 100).toFixed(1) + 'cm', at, 'sink', sink.toFixed(3)); if (over > .06 || sink > .01) bad++;
+}
+for (const id of Object.keys(MOVES) as MoveId[]) for (const s of [1, -1] as const) { // no pops through a full idle->skill->run->idle cycle
+  const a = new Animator(); a.play(id, s); let prev = a.step(1 / 120), worst = 0;
+  for (let i = 0; i < 480; i++) { const o = a.step(1 / 120); for (let k = 0; k < 20; k++) if (![3, 10, 15].includes(k)) worst = Math.max(worst, Math.abs(o[k] - prev[k])); prev = o; }
+  assert(worst < .12, `${id} pops: ${worst} m in one frame`); assert(a.state === 'idle');
+}
+assert.equal(bad, 0, 'overreach'); console.log('ok');
