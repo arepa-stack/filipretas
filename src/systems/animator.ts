@@ -87,7 +87,7 @@ export function movePose(id: MoveId, t: number, run?: Moving): Pose {
   const m = MOVES[id], b = track(m.ball, t), hips = track(m.hips, t);
   if (run) { const [f, r] = run.carry(t); b[0] += f; b[1] += r; hips[0] += f; hips[1] += r; }
   const ball = [b[0], b[1], BALL_R + (b[2] || 0)];
-  const pose: Pose = { lift: m.lift && track(m.lift, t)[0], hips, ball, arms: .55 + .45 * Math.sin(Math.PI * clamp(t / m.dur, 0, 1)), L: [], R: [] };
+  const pose: Pose = { lift: m.lift && track(m.lift, t)[0], hips, ball, arms: (m.open || 1) * (.55 + .45 * Math.sin(Math.PI * clamp(t / m.dur, 0, 1))), L: [], R: [] };
   for (const k of ['L', 'R'] as const) { const p = footTrack((run || m)[k], t); p[2] = ankleH(p[2], p[4]); pose[k] = p; }
   for (const c of m.touch) {
     const [t0, t1] = c.t, ramp = .1, w = smooth(Math.min((t - t0 + ramp) / ramp, (t1 + ramp - t) / ramp));
