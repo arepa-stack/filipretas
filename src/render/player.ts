@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ANKLE } from '../systems/animator.ts';
+import { BONE, boneDelta, type MocapState } from '../systems/mocap.ts';
 
-export interface Player { root: T.Group; pose(o: number[], dt: number): void }
+export interface Player { root: T.Group; pose(o: number[], dt: number, mocap: MocapState): void }
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Y = V(0, 1, 0), Z = V(0, 0, 1);
 const sm = (x: number, a: number, b: number) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -48,7 +49,14 @@ export async function createPlayer(): Promise<Player> {
   // ---- Pose solver -------------------------------------------------------
   const wq: Record<string, T.Quaternion> = {}, Q = () => new T.Quaternion(), e = new T.Euler(), hipsParentInv = by.Hips.parent!.matrixWorld.clone().invert(), hipsParentQ = by.Hips.parent!.getWorldQuaternion(Q());
   const rot = (y: number, x: number, z: number) => Q().setFromEuler(e.set(x, y, z, 'YXZ'));
-  const setW = (name: string, q: T.Quaternion) => { const b = by[name], pq = wq[b.parent!.name] || hipsParentQ; b.quaternion.copy(pq).invert().multiply(q); wq[name] = q; };
+  let mo: MocapState, heading = Q();
+  // Captured motion takes over the torso, head and arms; legs always go through IK so feet and ball stay exact.
+  const captured = (name: string, q: T.Quaternion) => {
+    if (!(name in BONE) || /Leg|Foot|Toe/.test(name)) return q;
+    for (const c of ['idle', 'dribble'] as const) { const w = mo[`${c}W`]; if (w > .002) q.slerp(Q().set(...boneDelta(c, name, mo[c])).premultiply(heading).multiply(restQ[name]), w); }
+    return q;
+  };
+  const setW = (name: string, q: T.Quaternion) => { q = captured(name, q.clone()); const b = by[name], pq = wq[b.parent!.name] || hipsParentQ; b.quaternion.copy(pq).invert().multiply(q); wq[name] = q; };
   const delta = (name: string, d: T.Quaternion) => setW(name, d.clone().multiply(restQ[name]));
   const m4 = new T.Matrix4(), basis = (d: T.Vector3, pole: T.Vector3) => { const x = V().crossVectors(pole, d).normalize(); return Q().setFromRotationMatrix(m4.makeBasis(x, d, V().crossVectors(x, d))); };
   const limb = (a: string, b: string) => { const d = P[b].clone().sub(P[a]).normalize(); return basis(d, Z).invert(); };
@@ -57,12 +65,13 @@ export async function createPlayer(): Promise<Player> {
   const l1 = P.LeftUpLeg.distanceTo(P.LeftLeg), l2 = P.LeftLeg.distanceTo(P.LeftFoot);
   const spring = { L: 0, R: 0, tw: 0, look: null as number | null };
 
-  function pose(o: number[], dt: number) {
+  function pose(o: number[], dt: number, mocap: MocapState) {
+    mo = mocap; heading = rot(o[20], 0, 0);
     const [hx, hy, hz, th, pit, rol, arms] = o, k = 1 - Math.exp(-dt * 13);
     by.Hips.position.set(hx, hy + drop, hz).applyMatrix4(hipsParentInv);
     const f = (i: number) => (o[i] - hx) * Math.sin(th) + (o[i + 2] - hz) * Math.cos(th), fl = f(7), fr = f(12);
     spring.tw += ((fl - fr) * .55 - spring.tw) * k; spring.L += (fr - spring.L) * k; spring.R += (fl - spring.R) * k;
-    const pelvis = rot(th, pit * .45, rol * .7); delta('Hips', pelvis);
+    delta('Hips', rot(th, pit * .45, rol * .7)); const pelvis = wq.Hips.clone().multiply(restQ.Hips.clone().invert());
     // shoulders counter-rotate against the legs and stay more upright than the hips lean
     const sp = (i: number) => rot(th + spring.tw * i / 3, pit * (.45 + .55 * i / 3), rol * (.7 - .55 * i / 3));
     delta('Spine', sp(1)); delta('Spine1', sp(2)); const chest = sp(3); delta('Spine2', chest);

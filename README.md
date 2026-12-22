@@ -27,7 +27,10 @@ pnpm build     # typecheck + dist/
 blender -b -P 1_body.py -- A elvs_crude_t-shirt_male elvs_male_swim_shorts1 punkduck_running_shoes_01 short02 young_caucasian_male
 blender -b A.blend -P 2_jersey_cloth.py       # camiseta con simulación de tela
 blender -b drape.blend -P 3_finish_export.py  # pesos, materiales y footballer.glb
+blender -b kit.blend -P 4_mocap.py -- <carpeta mixamo> ../../src/data/mocap.json  # espera y conducción
 ```
 
 Requieren los packs de MakeHuman `makehuman_system_assets`, `shirts01`, `underwear04` (CC0), `pants03` y `shoes02` (CC-BY).
 Créditos CC-BY: short de Elvaerwyn y zapatillas de punkduck, modificados.
+
+La espera (`offensive idle`) y la conducción (`Dribble`) son capturas de Mixamo adaptadas al esqueleto. Los FBX originales no se incluyen: Adobe no permite redistribuirlos sueltos.

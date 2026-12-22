@@ -21,4 +21,9 @@ for (const id of Object.keys(MOVES) as MoveId[]) for (const s of [1, -1] as cons
   for (let i = 0; i < 480; i++) { const o = a.step(1 / 120); for (let k = 0; k < 20; k++) if (![3, 10, 15].includes(k)) worst = Math.max(worst, Math.abs(o[k] - prev[k])); prev = o; }
   assert(worst < .12, `${id} pops: ${worst} m in one frame`); assert(a.state === 'idle');
 }
+{ // captured idle and dribble: the retargeted feet stay in reach
+  const a = new Animator(); let worst = 0;
+  for (const s of ['idle', 'run'] as const) for (let i = 0; i < 1300; i++) { a.v = 3; if (s === 'run') { a.state = 'run'; a.t = 0; } const o = a.step(1 / 120); for (const k of [7, 12]) worst = Math.max(worst, Math.hypot(o[k] - o[0], o[k + 1] - o[1], o[k + 2] - o[2]) - LEG - .11); }
+  console.log('mocap overreach', (worst * 100).toFixed(1) + 'cm'); assert(worst < .06);
+}
 assert.equal(bad, 0, 'overreach'); console.log('ok');

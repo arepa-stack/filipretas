@@ -127,7 +127,7 @@ export async function initPitch3D(container: HTMLElement) {
     if (an.state === 'idle' && an.t > .25 && dA === 0) placeDummy();
     dA = an.state === 'run' ? Math.max(0, dA - dt * 1.6) : an.state === 'idle' && an.t <= .25 ? dA : Math.min(1, dA + dt * 3);
     dummy.position.copy(dPos); dummy.visible = dA > .01; dummy.traverse(m => { if (m instanceof T.Mesh) { m.material.opacity = dA; m.castShadow = dA > .5; } });
-    player.pose(o, dt);
+    player.pose(o, dt, an.mocap);
 
     ball.position.set(o[17], Math.max(BALL_R, o[18]), o[19]); v.subVectors(ball.position, prevBall); const d = v.length(), sp = dt > 0 ? d / dt : 0;
     if (d > 1e-5 && d < 1) { q.setFromAxisAngle(new T.Vector3(v.z, 0, -v.x).normalize(), d / BALL_R); ball.quaternion.premultiply(q); }

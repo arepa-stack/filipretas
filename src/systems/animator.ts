@@ -1,4 +1,5 @@
 import { MOVES, START, type Key, type MoveId } from '../data/moves.ts';
+import { CLIPS, clipPose, type MocapState } from './mocap.ts';
 
 export interface Pose { hips: number[]; L: number[]; R: number[]; ball: number[]; arms: number }
 const D = Math.PI / 180, clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), smooth = (x: number) => (x = clamp(x, 0, 1), x * x * (3 - 2 * x));
@@ -58,28 +59,20 @@ export function movePose(id: MoveId, t: number): Pose {
   return pose;
 }
 
-function idlePose(t: number): Pose {
-  const s = Math.sin(t * 2.3), c = Math.sin(t * 4.6), h = START.hips;
-  return {
-    hips: [h[0], h[1] + s * .018, h[2] + c * .007 - .004, s * 2, h[4] + c * .8, s * 1.5], arms: .42,
-    L: [START.L[0], START.L[1], ankleH(0, 0), START.L[3], 0], R: [START.R[0], START.R[1], ankleH(0, 6 + s * 5), START.R[3], 6 + s * 5],
-    ball: [...START.ball, BALL_R],
-  };
+// The actor rests a foot on a ball between frames 148 and 212; ours sits exactly there and rolls half as far as the sole.
+function idlePose(frame: number): Pose {
+  const p = clipPose('idle', frame, ANKLE), f = frame % CLIPS.idle.len, back = .06;
+  const on = smooth((f - 148) / 6) * smooth((212 - f) / 6) * (1 - smooth((p.R[2] - ANKLE - .215) / .035));
+  const ball = [START.ball[0] + .5 * (p.R[0] - .435) * on, START.ball[1], BALL_R];
+  p.hips[0] -= back; p.L[0] -= back; p.R[0] -= back;
+  return { ...p, arms: .42, ball };
 }
 
-const VMAX = 3.9;
-function runPose(phase: number, k: number): Pose {
-  const foot = (p: number, side: number) => {
-    p = ((p % 1) + 1) % 1; const A = .74 * k; let f: number, h = 0, pitch: number;
-    if (p < .36) { const u = p / .36; f = A * (.5 - u); pitch = u < .2 ? -10 * (1 - u / .2) : 34 * smooth((u - .45) / .55); }
-    else { const u = (p - .36) / .64; f = -A / 2 + A * smooth(u); h = .30 * k * Math.sin(Math.PI * Math.pow(u, .75)); pitch = 34 + 26 * Math.sin(Math.PI * u) - 44 * smooth(u); }
-    pitch *= k; return [f + .02, side * .1, ankleH(h, pitch), side * 4, pitch];
-  };
-  const b = Math.cos(phase * Math.PI * 4);
-  return {
-    hips: [0, 0, .925 - b * .022 * k, Math.sin(phase * Math.PI * 2) * 7 * k, 10 + 8 * k, 0], arms: .3,
-    L: foot(phase, -1), R: foot(phase + .5, 1), ball: [.5 + .28 * k + .1 * k * Math.sin(phase * Math.PI * 2), .07, BALL_R],
-  };
+const VMAX = 3.6, TOUCHES = [18, 44]; // frames where the right foot reaches the ball
+function runPose(frame: number): Pose {
+  const n = CLIPS.dribble.len, f = frame % n, i = f >= TOUCHES[0] && f < TOUCHES[1] ? 0 : 1, gap = i ? n - TOUCHES[1] + TOUCHES[0] : TOUCHES[1] - TOUCHES[0];
+  const u = ((f - TOUCHES[i] + n) % n) / gap; // pushed ahead at u = 0, caught again at u = 1
+  return { ...clipPose('dribble', frame, ANKLE), arms: .3, ball: [.54 + .28 * Math.sin(Math.PI * Math.pow(u, .8)), .05, BALL_R] };
 }
 
 /** Drives idle -> skill -> run-out -> idle and returns one flat world-space pose per step. */
@@ -92,46 +85,57 @@ export class Animator {
   state: 'idle' | 'skill' | 'run' = 'idle';
   id: MoveId = 'ball_roll';
   t = 0;
-  clock = 0;
+  /** clip frames and how much each one drives the upper body */
+  mocap: MocapState = { idle: 0, dribble: 0, idleW: 1, dribbleW: 0 };
   v = 0;
-  phase = 0;
   off: number[] | null = null;
   offT = 0;
   offD = 1;
   out: number[] = this.world(idlePose(0));
 
-  // flat: 0-2 hips, 3 yaw, 4 pitch, 5 roll, 6 arms, 7-11 L foot, 12-16 R foot, 17-19 ball
+  // flat: 0-2 hips, 3 yaw, 4 pitch, 5 roll, 6 arms, 7-11 L foot, 12-16 R foot, 17-19 ball, 20 body heading
   world(p: Pose): number[] {
     const s = Math.sin(this.th), c = Math.cos(this.th), m = this.m;
     const pt = (f: number, r: number, h: number) => [this.x + f * s - m * r * c, h, this.z + f * c + m * r * s];
     const yaw = (d: number) => this.th - m * d * D, foot = (q: number[]) => [...pt(q[0], q[1], q[2]), yaw(q[3]), q[4] * D];
     const [L, R] = m > 0 ? [p.L, p.R] : [p.R, p.L], h = p.hips;
-    return [...pt(h[0], h[1], h[2]), yaw(h[3]), h[4] * D, m * h[5] * D, p.arms, ...foot(L), ...foot(R), ...pt(p.ball[0], p.ball[1], p.ball[2])];
+    return [...pt(h[0], h[1], h[2]), yaw(h[3]), h[4] * D, m * h[5] * D, p.arms, ...foot(L), ...foot(R), ...pt(p.ball[0], p.ball[1], p.ball[2]), this.state === 'skill' ? yaw(h[3]) : this.th];
   }
-  local() { return this.state === 'skill' ? movePose(this.id, this.t) : this.state === 'run' ? runPose(this.phase, clamp(this.v / VMAX, .3, 1)) : idlePose(this.clock); }
+  local() { return this.state === 'skill' ? movePose(this.id, this.t) : this.state === 'run' ? runPose(this.mocap.dribble) : idlePose(this.mocap.idle); }
   // Inertialised transition: keep the old pose as an offset that decays, so no change of state ever pops.
   enter(state: 'idle' | 'skill' | 'run', time: number) {
     this.state = state; this.t = 0; const n = this.world(this.local());
-    this.off = this.out.map((v, i) => { let d = v - n[i]; if (i === 3 || i === 10 || i === 15) d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; return d; });
+    this.off = this.out.map((v, i) => { let d = v - n[i]; if (i === 3 || i === 10 || i === 15 || i === 20) d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; return d; });
     this.offT = 0; this.offD = time;
   }
   play(id: MoveId, sign: 1 | -1) {
     const o = this.out; this.x = o[0]; this.z = o[2]; this.th = this.face; this.id = id; this.m = sign; this.enter('skill', .2);
   }
   turn(th: number) { this.face = th; if (this.state === 'idle' && Math.abs(Math.sin((th - this.th) / 2)) > .01) { this.th = th; this.enter('idle', .45); } }
+  // Enter the run on the captured frame whose feet, and where they are heading, best match the end of the skill.
+  bestStride(e: number[]) {
+    let best = 0, cost = Infinity; const prev = this.out;
+    for (let f = 0; f < CLIPS.dribble.len; f++) {
+      const n = this.world(runPose(f)), q = this.world(runPose(f + 1)); let c = 0;
+      for (const i of [7, 8, 9, 12, 13, 14]) c += (n[i] - e[i]) ** 2 + .15 * ((q[i] - n[i]) - Math.sign(e[i] - prev[i]) * Math.min(.12, Math.abs(e[i] - prev[i]) * 4)) ** 2;
+      if (c < cost) { cost = c; best = f; }
+    }
+    return best;
+  }
   recenter() { const dx = this.x, dz = this.z; for (const i of [0, 7, 12, 17]) { this.out[i] -= dx; this.out[i + 2] -= dz; } this.x = this.z = 0; return [dx, dz]; }
   step(dt: number) {
-    this.t += dt; this.clock += dt;
+    this.t += dt; this.mocap.idle += dt * 30;
     if (this.state === 'skill' && this.t >= MOVES[this.id].dur) {
       const mv = MOVES[this.id], e = this.world(movePose(this.id, mv.dur));
       this.x = e[0]; this.z = e[2]; this.th -= this.m * mv.exit * D; this.v = VMAX * .8;
-      this.phase = e[8] > e[13] ? .5 : 0; // the airborne foot swings next
-      this.m = 1; this.enter('run', .26);
+      this.m = 1; this.state = 'run'; this.mocap.dribble = this.bestStride(e); this.enter('run', .3);
     } else if (this.state === 'run') {
       this.v = this.t < .55 ? Math.min(VMAX, this.v + 3 * dt) : this.v - 6.5 * dt;
-      if (this.v <= .7) { this.th = this.face; this.enter('idle', .5); }
-      else { this.x += Math.sin(this.th) * this.v * dt; this.z += Math.cos(this.th) * this.v * dt; this.phase += this.v * dt / (2.05 * clamp(this.v / VMAX, .3, 1)); }
+      if (this.v <= 1.1) { this.th = this.face; this.enter('idle', .5); }
+      else { this.x += Math.sin(this.th) * this.v * dt; this.z += Math.cos(this.th) * this.v * dt; this.mocap.dribble += dt * 30 * this.v / CLIPS.dribble.speed; }
     }
+    const mo = this.mocap, k = 1 - Math.exp(-dt * 10);
+    mo.idleW += (+(this.state === 'idle') - mo.idleW) * k; mo.dribbleW += (+(this.state === 'run') - mo.dribbleW) * k;
     const o = this.world(this.local());
     if (this.off) {
       this.offT += dt; const u = this.offT / this.offD;
