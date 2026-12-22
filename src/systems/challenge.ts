@@ -3,15 +3,19 @@ import { SHOTS } from '../data/shots.ts';
 import { el } from '../dom.ts';
 import { resizeShotPitch } from '../render/shotView.ts';
 import { resizeStick } from '../render/stickView.ts';
-import { app, shotState, skillState, type Mode, type Tab } from '../state.ts';
-import { applyRandomOrientation, selectShot, selectSkill, shownSkills, updateShotStatsUI, updateSkillStatsUI } from '../ui/hud.ts';
+import { app, PHONE, shotState, skillState, view, type Mode, type Tab } from '../state.ts';
+import { applyRandomOrientation, closeSheet, selectShot, selectSkill, shownSkills, updateShotStatsUI, updateSkillStatsUI } from '../ui/hud.ts';
 
 export function resizeCanvases() {
-  if (app.activeTab === 'skills') resizeStick(); else resizeShotPitch();
+  if (app.activeTab !== 'skills') { resizeShotPitch(); return; }
+  resizeStick();
+  // on a phone the controls float over the pitch: keep the player in the part that stays clear
+  const bar = el('active-skill-name').closest('.hud-bar')!.getBoundingClientRect(), stick = el('stick-container').getBoundingClientRect(), upright = innerHeight > innerWidth;
+  view.inset = PHONE.matches ? [bar.bottom, upright ? innerHeight - stick.top + 60 : 0] : [0, 0];
 }
 
 export function switchTab(tab: Tab) {
-  app.activeTab = tab;
+  app.activeTab = tab; document.body.dataset.tab = tab;
   stopChallenge();
   const isSkills = tab === 'skills';
   el('view-skills').classList.toggle('hidden', !isSkills);
@@ -57,7 +61,7 @@ export function switchMode(mode: Mode) {
 }
 
 export function startChallenge() {
-  ensureAudio();
+  ensureAudio(); closeSheet();
   app.challengeActive = true;
   app.challengeTimeLeft = 60;
   skillState.challengeScore = 0;

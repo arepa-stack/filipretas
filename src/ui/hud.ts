@@ -6,6 +6,10 @@ import { app, shotState, skillState, view } from '../state.ts';
 import { getActiveSkill, isModActive, resetGestureTracker } from '../systems/gestures.ts';
 import { getActiveShot } from '../systems/shooting.ts';
 
+/** Phone panels: catalogue, shots or settings slide over the pitch. */
+export const openSheet = (name: string) => { document.body.dataset.sheet = name; };
+export const closeSheet = () => { delete document.body.dataset.sheet; };
+
 const bannerTimers: Record<string, number> = {};
 
 export function showBanner(id: string, text: string, type: 'success' | 'fail') {
@@ -33,9 +37,8 @@ export const shownSkills = () => SKILLS.filter(s => !skillState.starFilter || s.
 
 export function renderSkillCatalog() {
   const list = el('skill-list');
-  const sel = el<HTMLSelectElement>('mobile-skill-select');
   const at = list.scrollTop;
-  list.innerHTML = ''; sel.innerHTML = '';
+  list.innerHTML = '';
   document.querySelectorAll<HTMLElement>('#star-filter button').forEach(b => {
     const on = Number(b.dataset.stars) === skillState.starFilter; b.setAttribute('aria-pressed', String(on));
     b.className = 'px-2 py-1 rounded-lg text-[11px] font-bold border transition ' + (on ? 'bg-[#f59e0b]/20 border-[#f59e0b] text-[#f59e0b]' : 'bg-[#0b101b] border-slate-700 text-slate-300');
@@ -44,10 +47,6 @@ export function renderSkillCatalog() {
   shownSkills().forEach(s => {
     const stars = '★'.repeat(s.stars);
     const active = s.id === skillState.selectedId;
-    const opt = document.createElement('option');
-    opt.value = s.id; opt.textContent = `${s.name} (${stars})`; opt.selected = active;
-    sel.appendChild(opt);
-
     const btn = document.createElement('button');
     btn.className = 'w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 ' +
       (active ? 'bg-[#182235] border-[#10b981] glow-green' : 'bg-[#0b101b] border-slate-800 hover:border-slate-600');
@@ -61,7 +60,7 @@ export function renderSkillCatalog() {
       </div>
       <span class="text-xs font-bold ${active ? 'text-[#10b981]' : 'text-slate-600'}">›</span>
     `;
-    btn.onclick = () => { if (!(app.mode === 'challenge' && app.challengeActive)) selectSkill(s.id); };
+    btn.onclick = () => { if (!(app.mode === 'challenge' && app.challengeActive)) { selectSkill(s.id); closeSheet(); } };
     list.appendChild(btn);
   });
   list.scrollTop = at;
@@ -83,7 +82,6 @@ export function selectSkill(id: MoveId) {
   el('active-skill-name').textContent = s.name;
   el('active-skill-stars').textContent = '★'.repeat(s.stars);
   el('active-skill-combo').textContent = s.combo;
-  el('mobile-skill-combo').textContent = s.combo;
   el('active-skill-desc').textContent = s.shortDesc;
   el('skill-instruction').textContent = s.instruction;
   for (const m of ['l1', 'l2', 'r1', 'r2'] as const) skillState.modsToggle[m] = false;
@@ -91,19 +89,13 @@ export function selectSkill(id: MoveId) {
   document.querySelectorAll<HTMLElement>('#skill-buttons [data-press]').forEach(b => b.classList.toggle('hidden', !s.seq.includes(b.dataset.press as 'K')));
   updateSkillModsUI();
   renderSkillCatalog();
-  el<HTMLSelectElement>('mobile-skill-select').value = id;
 }
 
 export function renderShotCatalog() {
   const list = el('shot-list');
-  const sel = el<HTMLSelectElement>('mobile-shot-select');
-  list.innerHTML = ''; sel.innerHTML = '';
+  list.innerHTML = '';
   SHOTS.forEach(s => {
     const active = s.id === shotState.selectedId;
-    const opt = document.createElement('option');
-    opt.value = s.id; opt.textContent = s.name; opt.selected = active;
-    sel.appendChild(opt);
-
     const btn = document.createElement('button');
     btn.className = 'w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 ' +
       (active ? 'bg-[#182235] border-[#f59e0b] glow-gold' : 'bg-[#0b101b] border-slate-800 hover:border-slate-600');
@@ -114,7 +106,7 @@ export function renderShotCatalog() {
       </div>
       <span class="text-xs font-bold ${active ? 'text-[#f59e0b]' : 'text-slate-600'}">›</span>
     `;
-    btn.onclick = () => { if (!(app.mode === 'challenge' && app.challengeActive)) selectShot(s.id); };
+    btn.onclick = () => { if (!(app.mode === 'challenge' && app.challengeActive)) { selectShot(s.id); closeSheet(); } };
     list.appendChild(btn);
   });
 }
@@ -128,9 +120,7 @@ export function selectShot(id: ShotId) {
 
   el('active-shot-name').textContent = s.name;
   el('active-shot-combo').textContent = s.combo;
-  el('mobile-shot-combo').textContent = s.combo;
   el('active-shot-desc').textContent = s.shortDesc;
-  el<HTMLSelectElement>('mobile-shot-select').value = id;
 
   el('power-ideal-label').textContent = `Ideal: ${s.minPow}% - ${s.maxPow}%`;
   const zone = el('power-ideal-zone');

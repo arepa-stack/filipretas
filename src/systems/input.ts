@@ -1,10 +1,9 @@
 import { audioState, ensureAudio } from '../audio/soundEngine.ts';
-import type { MoveId } from '../data/moves.ts';
-import type { DirKey, SkillMod } from '../data/skills.ts';
-import type { ModKey, ShotId } from '../data/shots.ts';
+import { DIR_KEYS, type DirKey, type SkillMod } from '../data/skills.ts';
+import type { ModKey } from '../data/shots.ts';
 import { el } from '../dom.ts';
 import { app, shotState, skillState, view } from '../state.ts';
-import { renderSkillCatalog, selectShot, selectSkill, setMsg, setOrientationMode, shownSkills, updateSkillModsUI } from '../ui/hud.ts';
+import { renderSkillCatalog, selectSkill, setMsg, setOrientationMode, shownSkills, updateSkillModsUI } from '../ui/hud.ts';
 import { startChallenge, switchMode, switchTab } from './challenge.ts';
 import { getActiveSkill } from './gestures.ts';
 import { beginShotPress, executeShot, getActiveShot, releaseShotPress, updateShotModButtonsUI } from './shooting.ts';
@@ -60,9 +59,15 @@ stickContainer.addEventListener('pointerup', releaseStick);
 stickContainer.addEventListener('pointercancel', releaseStick);
 
 // Botones de los regates: L1/L2/R1/R2 (tocar los deja activos), amague y R3
-document.querySelectorAll<HTMLElement>('#skill-buttons [data-mod]').forEach(b => b.addEventListener('click', () => {
-  const m = b.dataset.mod as SkillMod; skillState.modsToggle[m] = !skillState.modsToggle[m]; updateSkillModsUI();
-}));
+// A short tap latches the button; holding it works like the real shoulder button and lets go with the finger.
+function holdOrLatch(b: HTMLElement, get: () => boolean, set: (on: boolean) => void) {
+  let was = false, at = 0, down = false;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); ensureAudio(); b.setPointerCapture(e.pointerId); was = get(); at = performance.now(); down = true; set(true); });
+  const up = () => { if (!down) return; down = false; if (was || performance.now() - at > 300) set(false); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  b.addEventListener('click', e => { if (e.detail === 0) set(!get()); }); // keyboard
+}
+document.querySelectorAll<HTMLElement>('#skill-buttons [data-mod]').forEach(b => { const m = b.dataset.mod as SkillMod; holdOrLatch(b, () => skillState.modsToggle[m], on => { skillState.modsToggle[m] = on; updateSkillModsUI(); }); });
 document.querySelectorAll<HTMLElement>('#skill-buttons [data-press]').forEach(b => b.addEventListener('pointerdown', () => { ensureAudio(); skillState.pressed[b.dataset.press as 'K' | 'P'] = true; }));
 document.querySelectorAll<HTMLElement>('#star-filter button').forEach(b => b.onclick = () => {
   skillState.starFilter = Number(b.dataset.stars); renderSkillCatalog(); el('skill-list').scrollTop = 0;
@@ -79,10 +84,7 @@ function moveKey(k: string, down: boolean) { // WASD es el stick izquierdo
 
 // Modificadores L1/L2/R1 en Shoots (Toggle táctil)
 (['l1', 'l2', 'r1'] as ModKey[]).forEach(k => {
-  el('mod-' + k).addEventListener('click', () => {
-    shotState.modsToggle[k] = !shotState.modsToggle[k];
-    updateShotModButtonsUI();
-  });
+  holdOrLatch(el('mod-' + k), () => shotState.modsToggle[k], on => { shotState.modsToggle[k] = on; updateShotModButtonsUI(); });
 });
 
 // Puntería en Shoots
@@ -100,8 +102,9 @@ document.querySelectorAll<HTMLElement>('.aim-btn').forEach(b => {
 
 // Botón DISPARAR
 export const btnShoot = el('btn-shoot');
-btnShoot.addEventListener('pointerdown', (e) => { e.preventDefault(); beginShotPress(); });
-window.addEventListener('pointerup', () => { if (shotState.charging) releaseShotPress(); });
+// captured, so lifting another finger does not take the shot
+btnShoot.addEventListener('pointerdown', (e) => { e.preventDefault(); btnShoot.setPointerCapture(e.pointerId); beginShotPress(); });
+for (const up of ['pointerup', 'pointercancel']) btnShoot.addEventListener(up, () => { if (shotState.charging) releaseShotPress(); });
 
 // Teclado PC
 window.addEventListener('keydown', (e) => {
@@ -194,8 +197,7 @@ el('btn-mode-challenge').onclick = () => switchMode('challenge');
 el('btn-start-skill-challenge').onclick = startChallenge;
 el('btn-start-shot-challenge').onclick = startChallenge;
 
-el<HTMLSelectElement>('mobile-skill-select').onchange = (e) => selectSkill((e.target as HTMLSelectElement).value as MoveId);
-el<HTMLSelectElement>('mobile-shot-select').onchange = (e) => selectShot((e.target as HTMLSelectElement).value as ShotId);
+el('btn-facing').onclick = () => setOrientationMode(DIR_KEYS[(DIR_KEYS.indexOf(skillState.currentDirKey) + 1) % 4]);
 document.querySelectorAll<HTMLElement>('.dir-btn').forEach(b => b.onclick = () => setOrientationMode(b.dataset.dir as DirKey | 'random'));
 
 el('btn-skill-demo').onclick = () => {

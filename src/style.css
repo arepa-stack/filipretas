@@ -77,3 +77,109 @@ html, body {
   background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
   box-shadow: 0 0 24px rgba(245, 158, 11, 0.6);
 }
+
+.mobile-only { display: none !important; }
+.fs-on, .is-full .fs-off { display: none; }
+.is-full .fs-on { display: inline; }
+
+/* ==================== TELÉFONO: la cancha ocupa toda la pantalla ==================== */
+@media (max-width: 1023px) {
+  :root {
+    --t: max(8px, env(safe-area-inset-top)); --b: max(14px, env(safe-area-inset-bottom));
+    --l: max(12px, env(safe-area-inset-left)); --r: max(12px, env(safe-area-inset-right));
+    --stick: min(50vw, 34vh, 260px); --glass: rgba(11, 16, 27, .78);
+  }
+  html, body { position: fixed; inset: 0; overflow: hidden; }
+  .mobile-only { display: revert !important; }
+  .hint, .desc, .drag-tip, .stick-head, .facing-card, #tabs-home { display: none !important; }
+
+  /* botones de arriba a la derecha */
+  #top { position: fixed; top: var(--t); right: var(--r); width: auto; padding: 0; border: 0; background: none; backdrop-filter: none; z-index: 30; }
+  #top > :first-child { display: none; }
+  .icon-btn { width: 44px; height: 44px; padding: 0; display: grid !important; place-items: center; border-radius: 14px; background: var(--glass); }
+  .icon-btn.hidden { display: none !important; }
+
+  main { padding: 0 !important; }
+  .stage { border: 0; border-radius: 0; box-shadow: none; }
+  main .hud-bar { background: none; border: 0; padding: 0; gap: 6px; margin-right: 104px; justify-content: flex-start; }
+  .pick { flex: 1 0 100%; min-height: 44px; padding: 5px 12px; border-radius: 14px; background: var(--glass); border: 1px solid #334155; }
+  .pick > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #active-skill-name { font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+  .hud-bar > div > div > div { display: flex; align-items: baseline; gap: 5px; padding: 3px 9px; background: var(--glass); }
+
+  /* regates */
+  #view-skills .stage { position: fixed; inset: 0; }
+  #view-skills #pitch-container { height: 100%; touch-action: none; }
+  #view-skills .hud-bar { position: fixed; top: var(--t); left: var(--l); right: var(--r); z-index: 10; pointer-events: none; }
+  #view-skills .hud-bar .pick { pointer-events: auto; }
+  #skill-feedback-banner { top: calc(var(--t) + 140px) !important; font-size: 16px; }
+  #btn-facing, #btn-skill-demo { bottom: auto; top: calc(var(--t) + 90px); min-height: 40px; padding: 0 12px; border-radius: 12px; font-size: 12px; background: var(--glass); }
+  #btn-facing { left: auto; right: calc(var(--r) + 108px); }
+  #btn-facing > :first-child { display: none; }
+  #btn-skill-demo { right: var(--r); }
+  #skill-controls { position: fixed; inset: auto 0 0; z-index: 10; flex-direction: column-reverse; gap: 10px; padding: 0 var(--r) var(--b) var(--l); background: none; border: 0; pointer-events: none; }
+  #skill-controls .thumbs { width: 100%; justify-content: space-between; align-items: flex-end; }
+  #skill-buttons { width: auto; flex-flow: column-reverse; gap: 10px; pointer-events: auto; }
+  #skill-buttons button { width: 76px; height: 64px; border-radius: 20px; font-size: 15px; background-color: var(--glass); }
+  #stick-container { width: var(--stick); height: var(--stick); background: rgba(11, 16, 27, .62); border-color: #475569; pointer-events: auto; }
+  .coach .how { padding: 8px 12px; gap: 4px; background: var(--glass); border-color: #334155; }
+  .how > span:first-child { display: none; }
+  #skill-instruction { font-size: 13px; line-height: 1.35; }
+  #skill-telemetry-msg { padding: 0; border: 0; background: none; font-size: 12px; }
+
+  /* disparos: cancha arriba, mandos abajo */
+  #view-shoots > section { position: fixed; inset: 0; gap: 8px; padding: var(--t) var(--r) var(--b) var(--l); }
+  #view-shoots .stage { flex: 1; min-height: 0; border-radius: 16px; }
+  #view-shoots #shot-pitch-container { height: 100%; }
+  #shot-controls { padding: 0; background: none; border: 0; }
+  #view-shoots .aim-btn, #view-shoots [id^=mod-] { min-height: 46px; justify-content: center; font-size: 14px; }
+  #btn-shoot { min-height: 72px; font-size: 20px; }
+  #btn-shot-demo { min-height: 40px; padding: 0 12px; }
+
+  /* paneles deslizables */
+  #scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .55); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  body[data-sheet] #scrim { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed !important; inset: auto 0 0; z-index: 50; max-height: 82%; overflow-y: auto; overscroll-behavior: contain; padding: 16px var(--r) calc(var(--b) + 8px) var(--l); background: #111827; border-top: 1px solid #334155; border-radius: 22px 22px 0 0; visibility: hidden; transform: translateY(100%); transition: transform .24s cubic-bezier(.2, .8, .2, 1), visibility .24s; }
+  body[data-sheet=skills] #sheet-skills, body[data-sheet=shots] #sheet-shots, body[data-sheet=menu] #sheet-menu { visibility: visible; transform: none; }
+  .sheet > div { flex-shrink: 0; }
+  aside.sheet > div { padding: 0; background: none; border: 0; }
+  #sheet-skills { height: 82%; overflow: hidden; }
+  #sheet-skills > div { height: 100%; display: flex; flex-direction: column; }
+  #sheet-skills > div > :first-child { padding-right: 52px; }
+  #skill-list { grid-template-columns: minmax(0, 1fr); max-height: none; flex: 1; min-height: 0; align-content: start; overscroll-behavior: contain; }
+  #star-filter { flex-wrap: nowrap; }
+  #star-filter button { flex: 1; min-height: 40px; padding: 0; }
+  .sheet-close { position: absolute; top: 10px; right: var(--r); width: 44px; height: 44px; border-radius: 14px; background: #182235; color: #cbd5e1; font-weight: 700; z-index: 1; }
+  #sheet-menu h3 { font-size: 18px; font-weight: 800; line-height: 32px; margin-bottom: 12px; }
+  #sheet-menu h4 { margin: 14px 0 6px; font-size: 13px; font-weight: 600; color: #94a3b8; }
+  #sheet-menu [data-slot] > div { position: static; }
+  #sheet-menu [data-slot] button { flex: 1; min-height: 46px; font-size: 14px; }
+  #sheet-menu #btn-mute { width: 100%; display: grid; place-items: center; }
+  body[data-tab=shoots] .skills-only { display: none; }
+
+  /* inicio */
+  #start { display: flex !important; position: fixed; inset: 0; z-index: 60; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding: 24px 24px calc(var(--b) + 28px); text-align: center; background: linear-gradient(rgba(11, 16, 27, .1), rgba(11, 16, 27, .96) 62%); }
+}
+
+/* Teléfono en horizontal: un pulgar a cada lado, el jugador en el centro */
+@media (max-width: 1023px) and (orientation: landscape) {
+  :root { --stick: min(58vh, 30vw, 260px); }
+  #view-skills .hud-bar { right: auto; margin: 0; width: 44vw; }
+  #shot-controls span.w-14 { display: none; }
+  #view-shoots .aim-btn, #view-shoots [id^=mod-] { font-size: 13px; padding: 0 4px; }
+  #skill-feedback-banner { top: calc(var(--t) + 4px) !important; }
+  #btn-skill-demo, #btn-facing { top: var(--t); min-height: 44px; }
+  #btn-skill-demo { right: calc(var(--r) + 104px); }
+  #btn-facing { right: calc(var(--r) + 212px); }
+  .coach { position: fixed; top: calc(var(--t) + 86px); left: var(--l); width: 31vw; min-width: 200px; }
+  .coach .how { padding: 6px 12px; }
+  #skill-instruction { font-size: 12px; }
+  #skill-buttons button { height: 56px; }
+  .sheet { inset: 0 0 0 auto; width: min(440px, 62vw); max-height: none; height: 100% !important; border-radius: 22px 0 0 22px; border-top: 0; border-left: 1px solid #334155; transform: translateX(100%); }
+  #view-shoots > section { display: grid; grid-template: auto 1fr / 1fr min(46vw, 400px); gap: 8px 12px; }
+  main #view-shoots .hud-bar { margin: 0; }
+  #view-shoots .stage { grid-area: 2 / 1; }
+  #shot-controls { grid-area: 1 / 2 / 3 / 3; align-self: end; }
+  #start { justify-content: center; background: rgba(11, 16, 27, .86); }
+}
+@media (prefers-reduced-motion: reduce) { .sheet, #scrim { transition: none !important; } }

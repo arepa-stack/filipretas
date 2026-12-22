@@ -1,3 +1,4 @@
+import { view } from '../state.ts';
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MOVES, type MoveId } from '../data/moves.ts';
@@ -153,10 +154,13 @@ export async function initPitch3D(container: HTMLElement) {
     follow(o[0], o[2]);
     sun.target.position.set(o[0], .8, o[2]); sun.position.set(o[0] - 4, 9, o[2] + 6); rim.target.position.copy(sun.target.position); rim.position.set(o[0] + 5, 5, o[2] - 7);
   }
+  let framed = '';
   function draw() {
     const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return;
-    const s = renderer.getSize(new T.Vector2()); if (s.x !== w || s.y !== h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-    const { az, el, dist } = orbit, D = dist * Math.max(1, 1.25 / cam.aspect);
+    const s = renderer.getSize(new T.Vector2()); if (s.x !== w || s.y !== h) renderer.setSize(w, h, false);
+    const [top, bottom] = view.inset, key = [w, h, top, bottom].join();
+    if (key !== framed) { framed = key; cam.aspect = w / h; cam.setViewOffset(w, h, 0, (bottom - top) / 2, w, h); }
+    const { az, el, dist } = orbit, D = dist * Math.max(h / Math.max(h * .3, h - top - bottom), (w < h ? .92 : 1.25) / cam.aspect);
     cam.position.set(focus.x + Math.sin(az) * Math.cos(el) * D, .85 + Math.sin(el) * D, focus.z + Math.cos(az) * Math.cos(el) * D); cam.lookAt(focus.x, .85, focus.z);
     renderer.render(scene, cam);
   }

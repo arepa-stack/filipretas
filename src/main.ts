@@ -15,6 +15,7 @@ import { processStickSample } from './systems/gestures.ts';
 import { pollGamepad, setAim } from './systems/input.ts';
 import { executeShot, releaseShotPress } from './systems/shooting.ts';
 import { selectShot, selectSkill, setOrientationMode } from './ui/hud.ts';
+import './ui/phone.ts';
 
 initPitch3D(el('pitch-container')).then(p => {
   p.setOnTouch(() => playSound('kick'));

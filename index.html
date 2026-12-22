@@ -4,12 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/icon-180.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0b101b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Skill Trainer" />
   <title>FC 27 Skill &amp; Shot Trainer</title>
 </head>
 <body class="min-h-screen flex flex-col bg-[#0b101b] text-slate-100">
 
   <!-- ==================== HEADER ==================== -->
-  <header class="w-full bg-[#111827]/95 border-b border-slate-800/90 px-3 py-2 sm:px-5 sm:py-2.5 flex items-center justify-between gap-2 sticky top-0 z-30 backdrop-blur-md">
+  <header id="top" class="w-full bg-[#111827]/95 border-b border-slate-800/90 px-3 py-2 sm:px-5 sm:py-2.5 flex items-center justify-between gap-2 sticky top-0 z-30 backdrop-blur-md">
     <div class="flex items-center gap-2 min-w-0">
       <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-gradient-to-br from-[#10b981] to-[#06b6d4] flex items-center justify-center text-[#0b101b] font-black text-sm sm:text-base shadow-lg shrink-0">
         FC
@@ -31,7 +38,7 @@
       </div>
 
       <!-- Selector Modo Práctica / Desafío 60s -->
-      <div class="flex bg-[#0b101b] p-0.5 rounded-lg border border-slate-800">
+      <div id="mode-switch" class="flex bg-[#0b101b] p-0.5 rounded-lg border border-slate-800">
         <button id="btn-mode-practice" class="px-2.5 py-1 rounded-md text-xs font-bold transition-all bg-[#10b981] text-[#0b101b]">
           Práctica
         </button>
@@ -41,7 +48,7 @@
       </div>
 
       <!-- Botón Silenciar -->
-      <button id="btn-mute" title="Silenciar / Activar sonido" class="p-1.5 sm:p-2 rounded-lg bg-[#182235] border border-slate-700/80 text-slate-300 hover:text-white transition">
+      <button id="btn-mute" aria-label="Silenciar o activar sonido" title="Silenciar / Activar sonido" class="p-1.5 sm:p-2 rounded-lg bg-[#182235] border border-slate-700/80 text-slate-300 hover:text-white transition">
         <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
         </svg>
@@ -49,12 +56,18 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
         </svg>
       </button>
+      <button id="btn-fullscreen" aria-label="Pantalla completa" title="Pantalla completa" class="icon-btn p-1.5 sm:p-2 rounded-lg bg-[#182235] border border-slate-700/80 text-slate-300 hover:text-white transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path class="fs-off" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-on" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+      </button>
+      <button id="btn-menu" aria-label="Ajustes" data-open="menu" class="icon-btn mobile-only rounded-lg bg-[#182235] border border-slate-700/80 text-slate-200">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      </button>
     </div>
   </header>
 
   <!-- ==================== 2 PESTAÑAS PRINCIPALES ==================== -->
-  <nav class="w-full max-w-6xl mx-auto px-2 sm:px-4 pt-2.5">
-    <div class="grid grid-cols-2 gap-2 bg-[#111827] p-1.5 rounded-2xl border border-slate-800/90">
+  <nav id="tabs-home" class="w-full max-w-6xl mx-auto px-2 sm:px-4 pt-2.5">
+    <div id="tabs" class="grid grid-cols-2 gap-2 bg-[#111827] p-1.5 rounded-2xl border border-slate-800/90">
       <button id="tab-skills" class="py-2 sm:py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition-all bg-gradient-to-r from-[#10b981] to-[#06b6d4] text-[#0b101b] shadow-md">
         <span>⚽</span> REGATES (SKILLS)
       </button>
@@ -76,26 +89,18 @@
       <section class="lg:col-span-7 flex flex-col gap-2.5 sm:gap-3">
 
         <!-- Barra de Regate Activo + Estadísticas -->
-        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-2.5 sm:p-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0 flex-1">
-            <!-- Desplegable rápido móvil -->
-            <div class="lg:hidden flex-1 min-w-0">
-              <div class="flex items-center justify-between">
-                <label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Regate activo</label>
-                <span id="mobile-skill-combo" class="text-[10px] font-bold text-[#06b6d4]">RS 90°</span>
-              </div>
-              <select id="mobile-skill-select" class="w-full mt-0.5 bg-[#182235] border border-slate-700 text-white text-sm font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#06b6d4]"></select>
-            </div>
-            <!-- Título escritorio -->
-            <div class="hidden lg:block min-w-0">
-              <div class="flex items-center gap-2">
-                <h2 id="active-skill-name" class="text-lg font-extrabold text-white leading-tight">Ball Roll</h2>
-                <span id="active-skill-stars" class="text-xs font-bold px-2 py-0.5 rounded-full bg-[#f59e0b]/15 text-[#f59e0b] border border-[#f59e0b]/30">★★</span>
-                <span id="active-skill-combo" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#06b6d4]/15 text-[#06b6d4] border border-[#06b6d4]/30">RS 90°</span>
-              </div>
-              <p id="active-skill-desc" class="text-xs text-slate-400 mt-0.5">Mantén el stick derecho hacia un lado relativo.</p>
-            </div>
-          </div>
+        <div class="hud-bar bg-[#111827] border border-slate-800/90 rounded-2xl p-2.5 sm:p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <!-- En el teléfono, tocarlo abre el catálogo -->
+          <button data-open="skills" class="pick min-w-0 flex-1 text-left flex items-center gap-2">
+            <span class="min-w-0 flex-1">
+              <span class="flex items-center gap-2 min-w-0">
+                <span id="active-skill-name" class="text-base lg:text-lg font-extrabold text-white leading-tight"></span>
+                <span id="active-skill-stars" class="text-xs font-bold text-[#f59e0b] shrink-0"></span>
+              </span>
+              <span id="active-skill-combo" class="block text-xs font-bold text-[#06b6d4] mt-0.5"></span>
+              <span id="active-skill-desc" class="desc block text-xs text-slate-400 mt-0.5"></span>
+            </span><svg class="mobile-only w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
 
           <!-- Métricas Skills -->
           <div class="flex items-center gap-1.5 shrink-0">
@@ -127,7 +132,7 @@
         </div>
 
         <!-- Cancha 2D de Regates -->
-        <div class="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-[#0d1f14] shadow-xl">
+        <div class="stage relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-[#0d1f14] shadow-xl">
           <div id="pitch-container" class="w-full h-[270px] sm:h-[380px] lg:h-[400px] relative">
             <div id="pitch-status" class="absolute inset-0 flex items-center justify-center text-sm font-semibold text-slate-300">Cargando estadio 3D...</div>
 
@@ -144,10 +149,10 @@
               </button>
             </div>
 
-            <div class="pointer-events-none absolute bottom-2 left-2.5 bg-[#0b101b]/75 backdrop-blur-sm border border-slate-700/70 px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-200 flex items-center gap-1.5">
+            <button id="btn-facing" aria-label="Cambiar hacia dónde mira el jugador" class="absolute bottom-2 left-2.5 z-10 bg-[#0b101b]/75 border border-slate-700/70 px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-200 flex items-center gap-1.5">
               <span>Mirando:</span>
               <span id="facing-label" class="text-[#06b6d4]">Derecha →</span>
-            </div>
+            </button>
 
             <div id="speed-buttons" class="absolute top-2 right-2 flex gap-1 bg-[#0b101b]/75 border border-slate-700/70 p-1 rounded-lg z-10" role="group" aria-label="Velocidad de la animación">
               <button data-speed="1" class="px-2 py-1 rounded text-[11px] font-bold bg-[#06b6d4] text-[#0b101b]">1x</button>
@@ -158,7 +163,7 @@
               <button data-run="0" aria-pressed="false" class="px-2 py-1 rounded text-[11px] font-bold text-slate-300">Parado</button>
               <button data-run="1" aria-pressed="true" class="px-2 py-1 rounded text-[11px] font-bold bg-[#06b6d4] text-[#0b101b]">En carrera</button>
             </div>
-            <div class="pointer-events-none absolute top-12 left-2 px-2 py-1 rounded-lg bg-[#0b101b]/75 text-[10px] font-semibold text-slate-300 hidden sm:block">Arrastra: girar · Rueda: zoom · Doble clic: cámara TV</div>
+            <div class="drag-tip pointer-events-none absolute top-12 left-2 px-2 py-1 rounded-lg bg-[#0b101b]/75 text-[10px] font-semibold text-slate-300 hidden sm:block">Arrastra: girar · Rueda: zoom · Doble clic: cámara TV</div>
 
             <button id="btn-skill-demo" class="absolute bottom-2 right-2.5 bg-[#182235]/90 hover:bg-[#1f2c42] border border-[#06b6d4]/50 text-[#06b6d4] px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1 shadow-md active:scale-95 transition z-10">
               <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
@@ -168,23 +173,23 @@
         </div>
 
         <!-- Zona de Control Skills: Botón L1 + Stick RS + Orientación -->
-        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div id="skill-controls" class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
 
           <!-- Controles Táctiles: L1 + Stick RS -->
-          <div class="flex items-center justify-center gap-3 w-full sm:w-auto">
+          <div class="thumbs flex items-center justify-center gap-3 w-full sm:w-auto">
             <!-- Solo se muestran los botones que usa el regate elegido -->
             <div id="skill-buttons" class="flex flex-col items-center gap-1.5 w-14">
-              <button data-mod="l1" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>L1</span><span class="text-[9px] font-semibold text-slate-400">LB / Q</span></button>
-              <button data-mod="l2" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>L2</span><span class="text-[9px] font-semibold text-slate-400">LT / Z</span></button>
-              <button data-mod="r1" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>R1</span><span class="text-[9px] font-semibold text-slate-400">RB / E</span></button>
-              <button data-mod="r2" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>R2</span><span class="text-[9px] font-semibold text-slate-400">RT / C</span></button>
-              <button data-press="K" class="touch-lock w-14 h-14 rounded-xl border-2 border-[#06b6d4]/60 bg-[#182235] text-[#06b6d4] font-black text-xs flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>Amague</span><span class="text-[9px] font-semibold text-slate-400">Espacio</span></button>
-              <button data-press="P" class="touch-lock w-14 h-14 rounded-xl border-2 border-[#06b6d4]/60 bg-[#182235] text-[#06b6d4] font-black text-xs flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>R3</span><span class="text-[9px] font-semibold text-slate-400">R</span></button>
+              <button data-mod="l1" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>L1</span><span class="hint text-[9px] font-semibold text-slate-400">LB / Q</span></button>
+              <button data-mod="l2" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>L2</span><span class="hint text-[9px] font-semibold text-slate-400">LT / Z</span></button>
+              <button data-mod="r1" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>R1</span><span class="hint text-[9px] font-semibold text-slate-400">RB / E</span></button>
+              <button data-mod="r2" aria-pressed="false" class="touch-lock w-14 h-11 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-sm flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>R2</span><span class="hint text-[9px] font-semibold text-slate-400">RT / C</span></button>
+              <button data-press="K" class="touch-lock w-14 h-14 rounded-xl border-2 border-[#06b6d4]/60 bg-[#182235] text-[#06b6d4] font-black text-xs flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>Amague</span><span class="hint text-[9px] font-semibold text-slate-400">Espacio</span></button>
+              <button data-press="P" class="touch-lock w-14 h-14 rounded-xl border-2 border-[#06b6d4]/60 bg-[#182235] text-[#06b6d4] font-black text-xs flex flex-col items-center justify-center leading-tight transition active:scale-95"><span>R3</span><span class="hint text-[9px] font-semibold text-slate-400">R</span></button>
             </div>
 
             <!-- Stick Virtual RS -->
             <div class="flex flex-col items-center">
-              <div class="flex items-center justify-between w-[195px] sm:w-[210px] mb-1 px-1">
+              <div class="stick-head flex items-center justify-between w-[195px] sm:w-[210px] mb-1 px-1">
                 <span id="stick-name" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Stick Derecho (RS)</span>
                 <span id="skill-input-badge" class="text-[9px] font-bold text-[#06b6d4] bg-[#06b6d4]/10 px-1.5 py-0.5 rounded-full">Táctil / Mouse</span>
               </div>
@@ -195,8 +200,8 @@
           </div>
 
           <!-- Panel lateral: Orientación + Coaching -->
-          <div class="flex-1 w-full flex flex-col justify-between gap-2.5">
-            <div class="bg-[#0b101b] border border-slate-800/80 rounded-xl p-2.5">
+          <div class="coach flex-1 w-full flex flex-col justify-between gap-2.5">
+            <div class="facing-card bg-[#0b101b] border border-slate-800/80 rounded-xl p-2.5">
               <div class="flex items-center justify-between mb-1.5">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Orientación Relativa</span>
                 <span class="text-[10px] text-[#10b981] font-semibold">EA FC</span>
@@ -210,11 +215,11 @@
               </div>
             </div>
 
-            <div class="bg-[#0b101b] border border-slate-800/80 rounded-xl p-2.5 flex flex-col gap-1.5">
+            <div class="how bg-[#0b101b] border border-slate-800/80 rounded-xl p-2.5 flex flex-col gap-1.5">
               <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cómo ejecutarlo</span>
               <p id="skill-instruction" class="text-xs text-slate-200 leading-relaxed font-medium"></p>
               <div id="skill-telemetry-msg" class="text-[11px] font-semibold text-slate-400 bg-[#111827] border border-slate-800 rounded-lg px-2.5 py-1.5">
-                Sigue la guía cian en el stick con tu dedo, mouse o mando.
+                Sigue la guía cian en el stick con tu dedo o mando.
               </div>
             </div>
           </div>
@@ -222,7 +227,8 @@
       </section>
 
       <!-- Columna Derecha: Catálogo de Regates -->
-      <aside class="lg:col-span-5 flex flex-col gap-3">
+      <aside id="sheet-skills" class="sheet lg:col-span-5 flex flex-col gap-3">
+        <button data-close class="mobile-only sheet-close" aria-label="Cerrar">✕</button>
         <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3.5">
           <div class="flex items-center justify-between mb-2.5">
             <div>
@@ -248,25 +254,14 @@
       <section class="lg:col-span-7 flex flex-col gap-2.5 sm:gap-3">
 
         <!-- Barra de Disparo Activo + Estadísticas -->
-        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-2.5 sm:p-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0 flex-1">
-            <!-- Desplegable móvil -->
-            <div class="lg:hidden flex-1 min-w-0">
-              <div class="flex items-center justify-between">
-                <label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Tipo de disparo</label>
-                <span id="mobile-shot-combo" class="text-[10px] font-bold text-[#f59e0b]">R1 + ○</span>
-              </div>
-              <select id="mobile-shot-select" class="w-full mt-0.5 bg-[#182235] border border-slate-700 text-white text-sm font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#10b981]"></select>
-            </div>
-            <!-- Título escritorio -->
-            <div class="hidden lg:block min-w-0">
-              <div class="flex items-center gap-2">
-                <h2 id="active-shot-name" class="text-lg font-extrabold text-white truncate">Tiro Colocado (Finesse)</h2>
-                <span id="active-shot-combo" class="text-xs font-bold px-2 py-0.5 rounded-md bg-[#f59e0b]/15 text-[#f59e0b] border border-[#f59e0b]/30">R1 + ○ / RB + B</span>
-              </div>
-              <p id="active-shot-desc" class="text-xs text-slate-400 mt-0.5">Curva pronunciada hacia la escuadra lejana.</p>
-            </div>
-          </div>
+        <div class="hud-bar bg-[#111827] border border-slate-800/90 rounded-2xl p-2.5 sm:p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <button data-open="shots" class="pick min-w-0 flex-1 text-left flex items-center gap-2">
+            <span class="min-w-0 flex-1">
+              <span id="active-shot-name" class="block text-base lg:text-lg font-extrabold text-white leading-tight"></span>
+              <span id="active-shot-combo" class="block text-xs font-bold text-[#f59e0b] mt-0.5"></span>
+              <span id="active-shot-desc" class="desc block text-xs text-slate-400 mt-0.5"></span>
+            </span><svg class="mobile-only w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
 
           <!-- Métricas Shoots -->
           <div class="flex items-center gap-1.5 shrink-0">
@@ -298,7 +293,7 @@
         </div>
 
         <!-- Cancha 2D de Disparos (Área grande + Portería + Portero) -->
-        <div class="relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-[#0d1f14] shadow-xl">
+        <div class="stage relative w-full rounded-2xl overflow-hidden border border-slate-800 bg-[#0d1f14] shadow-xl">
           <div id="shot-pitch-container" class="w-full h-[215px] sm:h-[270px] lg:h-[300px] relative">
             <canvas id="shot-canvas" class="block w-full h-full"></canvas>
 
@@ -325,7 +320,7 @@
         </div>
 
         <!-- BARRAS DE POTENCIA Y TIMED FINISHING -->
-        <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3 flex flex-col gap-2.5">
+        <div id="shot-controls" class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3 flex flex-col gap-2.5">
           <!-- Barra de Potencia -->
           <div>
             <div class="flex items-center justify-between text-[11px] font-bold mb-1">
@@ -381,15 +376,15 @@
                 <div class="grid grid-cols-3 gap-1.5 flex-1">
                   <button id="mod-l1" class="touch-lock py-2 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-xs flex flex-col items-center leading-tight transition active:scale-95">
                     <span>L1</span>
-                    <span class="text-[9px] font-semibold opacity-70">LB / Q</span>
+                    <span class="hint text-[9px] font-semibold opacity-70">LB / Q</span>
                   </button>
                   <button id="mod-l2" class="touch-lock py-2 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-xs flex flex-col items-center leading-tight transition active:scale-95">
                     <span>L2</span>
-                    <span class="text-[9px] font-semibold opacity-70">LT / Z</span>
+                    <span class="hint text-[9px] font-semibold opacity-70">LT / Z</span>
                   </button>
                   <button id="mod-r1" class="touch-lock py-2 rounded-xl border-2 border-slate-700 bg-[#182235] text-slate-300 font-black text-xs flex flex-col items-center leading-tight transition active:scale-95">
                     <span>R1</span>
-                    <span class="text-[9px] font-semibold opacity-70">RB / E</span>
+                    <span class="hint text-[9px] font-semibold opacity-70">RB / E</span>
                   </button>
                 </div>
               </div>
@@ -399,7 +394,7 @@
             <div class="sm:col-span-5 flex flex-col">
               <button id="btn-shoot" class="touch-lock shoot-btn w-full py-4 sm:py-5 rounded-2xl text-[#0b101b] font-black text-base sm:text-lg tracking-wide flex flex-col items-center justify-center leading-tight">
                 <span>DISPARAR</span>
-                <span class="text-[10px] font-extrabold opacity-80 mt-0.5">○ / B / ESPACIO</span>
+                <span class="hint text-[10px] font-extrabold opacity-80 mt-0.5">○ / B / ESPACIO</span>
               </button>
             </div>
           </div>
@@ -412,7 +407,8 @@
       </section>
 
       <!-- Columna Derecha: Catálogo de 6 Disparos -->
-      <aside class="lg:col-span-5 flex flex-col gap-3">
+      <aside id="sheet-shots" class="sheet lg:col-span-5 flex flex-col gap-3">
+        <button data-close class="mobile-only sheet-close" aria-label="Cerrar">✕</button>
         <div class="bg-[#111827] border border-slate-800/90 rounded-2xl p-3.5">
           <div class="flex items-center justify-between mb-2.5">
             <div>
@@ -436,6 +432,29 @@
       </aside>
     </div>
   </main>
+
+  <!-- ==================== SOLO TELÉFONO ==================== -->
+  <div id="scrim" data-close class="mobile-only"></div>
+  <section id="sheet-menu" class="sheet mobile-only" aria-label="Ajustes">
+    <button data-close class="sheet-close" aria-label="Cerrar">✕</button>
+    <h3>Ajustes</h3>
+    <div data-slot="tabs"></div>
+    <h4>Modo</h4><div data-slot="mode-switch"></div>
+    <div class="skills-only">
+      <h4>Jugador</h4><div data-slot="pace-buttons"></div>
+      <h4>Velocidad de la animación</h4><div data-slot="speed-buttons"></div>
+      <h4>Hacia dónde mira</h4><div data-slot="orientation-buttons"></div>
+    </div>
+    <h4>Sonido</h4><div data-slot="btn-mute"></div>
+  </section>
+  <div id="start" class="mobile-only">
+    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#10b981] to-[#06b6d4] flex items-center justify-center text-[#0b101b] font-black text-2xl">FC</div>
+    <h2 class="text-3xl font-black tracking-tight">Skill Trainer</h2>
+    <p class="text-sm text-slate-300 max-w-[17rem]">Practica 58 regates y 6 disparos con los pulgares, como en el mando.</p>
+    <button id="btn-play-full" class="shoot-btn w-full max-w-[17rem] py-4 rounded-2xl text-[#0b101b] font-black text-lg">Jugar</button>
+    <button id="btn-play" class="py-3 px-4 text-sm font-semibold text-slate-300 underline underline-offset-4">Jugar sin pantalla completa</button>
+    <p id="ios-tip" class="hidden text-xs text-slate-300 max-w-[17rem]">En iPhone, para pantalla completa: Compartir → Añadir a pantalla de inicio, y ábrelo desde ahí.</p>
+  </div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

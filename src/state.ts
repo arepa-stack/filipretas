@@ -11,7 +11,9 @@ export type Timing = 'green' | 'yellow' | 'red' | null;
 export interface StickPoint { x: number; y: number; r: number; rel: number; sector: Sector; t: number }
 
 /** 3D view handle (null until loaded) and playback speed shared by the view and the stick demo. */
-export const view: { pitch: Pitch3D | null; speed: number; running: boolean } = { pitch: null, speed: 1, running: true };
+export const view: { pitch: Pitch3D | null; speed: number; running: boolean; /** px covered at the top and bottom of the pitch */ inset: [number, number] } = { pitch: null, speed: 1, running: true, inset: [0, 0] };
+/** Phone layout: must match the media query in style.css. */
+export const PHONE = matchMedia('(max-width: 1023px)');
 
 export const app = {
   activeTab: 'skills' as Tab, // 'skills' | 'shoots'
